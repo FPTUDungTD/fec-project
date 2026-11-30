@@ -276,3 +276,118 @@
     transform: translateY(0);
   }
 }
+
+
+/* Authenticated user actions in FEC Navbar */
+.Header-user-actions {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.Button-dashboard {
+  padding: 0.45rem 0.9rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  border-radius: 0.5rem;
+  background-color: #fef2f2;
+  color: rgb(221, 43, 43);
+  border: 1px solid #fecaca;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  transition: all 0.2s ease;
+}
+
+.Button-dashboard:hover {
+  background-color: rgb(221, 43, 43);
+  color: #ffffff;
+}
+
+.Button-admin-link {
+  padding: 0.45rem 0.9rem;
+  font-size: 0.84rem;
+  font-weight: 700;
+  border-radius: 0.5rem;
+  background: linear-gradient(135deg, rgb(221, 43, 43), rgb(185, 28, 28));
+  color: #ffffff;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  box-shadow: 0 2px 6px rgba(221, 43, 43, 0.25);
+  transition: all 0.2s ease;
+}
+
+.Button-admin-link:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 10px rgba(221, 43, 43, 0.35);
+}
+
+.Header-user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.45rem;
+  padding: 0.35rem 0.7rem;
+  background-color: #f9fafb;
+  border: 1px solid #e5e7eb;
+  border-radius: 9999px;
+}
+
+.Header-user-name {
+  font-size: 0.82rem;
+  font-weight: 700;
+  color: #1f2937;
+  max-width: 120px;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.Header-role-tag {
+  font-size: 0.68rem;
+  font-weight: 800;
+  padding: 0.15rem 0.45rem;
+  border-radius: 9999px;
+  text-transform: uppercase;
+  letter-spacing: 0.4px;
+}
+
+.Header-role-tag.role-admin {
+  background-color: #fee2e2;
+  color: #b91c1c;
+}
+
+.Header-role-tag.role-organizer {
+  background-color: #fef3c7;
+  color: #b45309;
+}
+
+.Header-role-tag.role-member {
+  background-color: #d1fae5;
+  color: #047857;
+}
+
+.Header-role-tag.role-guest,
+.Header-role-tag.role-pending {
+  background-color: #e5e7eb;
+  color: #374151;
+}
+
+.Button-logout {
+  padding: 0.48rem;
+  border-radius: 0.5rem;
+  background-color: #ffffff;
+  border: 1px solid #e5e7eb;
+  color: #6b7280;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  transition: all 0.2s ease;
+}
+
+.Button-logout:hover {
+  background-color: #fef2f2;
+  color: rgb(221, 43, 43);
+  border-color: #fecaca;
+}

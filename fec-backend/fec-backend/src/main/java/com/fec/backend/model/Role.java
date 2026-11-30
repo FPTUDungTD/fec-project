@@ -1,20 +1,23 @@
 package com.fec.backend.model;
 
-import jakarta.persistence.Column;
-import jakarta.persistence.Entity;
-import jakarta.persistence.GeneratedValue;
-import jakarta.persistence.GenerationType;
-import jakarta.persistence.Id;
-import jakarta.persistence.Table;
+import jakarta.persistence.*;
+import lombok.*;
 
 @Entity
-@Table (name = "roles")
+@Table(name = "roles")
+@Data
+@Builder
+@NoArgsConstructor
+@AllArgsConstructor
 public class Role {
     @Id
     @GeneratedValue(strategy = GenerationType.IDENTITY)
-    @Column (name = "roleId")
+    @Column(name = "role_id")
     private Long roleId;
-    @Column (name = "roleName", nullable = false, unique = true, length = 50)
+
+    @Column(name = "role_name", nullable = false, unique = true, length = 50)
     private String roleName;
-       
+
+    @Column(name = "description", length = 255)
+    private String description;
 }

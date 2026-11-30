@@ -3,12 +3,18 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
-import { CheckCircle2, Send } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { apiFetch } from "@/lib/api";
+import { CheckCircle2, Send, Lock, Upload, Link2 } from "lucide-react";
 import "./apply.css";
 
 export default function Apply() {
   const [submitted, setSubmitted] = useState(false);
+  const [submitting, setSubmitting] = useState(false);
+  const [errorMsg, setErrorMsg] = useState("");
+  const [cvFile, setCvFile] = useState<File | null>(null);
   const { t } = useLanguage();
+  const { recruitment } = useAuth();
 
   const [formData, setFormData] = useState({
     fullName: "",
@@ -17,8 +23,9 @@ export default function Apply() {
     phone: "",
     major: "se",
     department: "academic",
-    introduction: "",
     englishLevel: "intermediate",
+    cvUrl: "",
+    introduction: "",
   });
 
   const handleChange = (
@@ -28,15 +35,37 @@ export default function Apply() {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  const handleSubmit = (e: React.FormEvent) => {
+  const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
-    setSubmitted(true);
+    setErrorMsg("");
+    setSubmitting(true);
+
+    try {
+      const fd = new FormData();
+      Object.entries(formData).forEach(([k, v]) => fd.append(k, v));
+      if (cvFile) {
+        fd.append("cvFile", cvFile);
+      }
+
+      await apiFetch("/applications", {
+        method: "POST",
+        auth: false,
+        body: fd,
+      });
+      setSubmitted(true);
+    } catch (err) {
+      setErrorMsg(
+        err instanceof Error ? err.message : "Không thể gửi đơn ứng tuyển. Vui lòng thử lại."
+      );
+    } finally {
+      setSubmitting(false);
+    }
   };
 
   return (
     <section className="apply-page">
       <div className="apply-header">
-        <span className="apply-badge">{t.apply.badge}</span>
+        <span className="apply-badge">{recruitment.recruitmentTitle || t.apply.badge}</span>
         <h1 className="apply-title">
           {t.apply.title} <span className="highlight-text">{t.apply.titleHighlight}</span>
         </h1>
@@ -44,9 +73,11 @@ export default function Apply() {
       </div>
 
       <div className="apply-container">
-        {/* Lộ trình tuyển dụng */}
         <div className="timeline-card">
-          <h2 className="timeline-title">{t.apply.timelineTitle}</h2>
+          <h2 className="timeline-title">
+            {t.apply.timelineTitle}{" "}
+            {recruitment.recruitmentDeadline ? `— Hạn chót: ${recruitment.recruitmentDeadline}` : ""}
+          </h2>
           <div className="timeline-steps">
             <div className="step-item">
               <div className="step-circle active">1</div>
@@ -72,9 +103,27 @@ export default function Apply() {
           </div>
         </div>
 
-        {/* Form ứng tuyển hoặc thông báo hoàn tất */}
         <div className="form-card">
-          {submitted ? (
+          {!recruitment.recruitmentOpen ? (
+            <div className="success-box">
+              <div className="success-icon-box" style={{ color: "#dd2b2b" }}>
+                <Lock size={52} strokeWidth={1.75} />
+              </div>
+              <h2>Cổng Tuyển Thành Viên Hiện Đang Đóng</h2>
+              <p>
+                Ban Chủ nhiệm FEC hiện đang tạm đóng cổng nhận đơn ứng tuyển. Hãy theo dõi Fanpage
+                hoặc tham gia các sự kiện công khai của FEC để cập nhật đợt tuyển tiếp theo nhé!
+              </p>
+              <div className="success-actions">
+                <Link href="/event" className="btn-return-home">
+                  Xem Sự kiện sắp tới
+                </Link>
+                <Link href="/" className="btn-new-app">
+                  Quay lại Trang chủ
+                </Link>
+              </div>
+            </div>
+          ) : submitted ? (
             <div className="success-box">
               <div className="success-icon-box">
                 <CheckCircle2 size={56} className="success-lucide-icon" strokeWidth={1.75} />
@@ -92,7 +141,10 @@ export default function Apply() {
                 <button
                   type="button"
                   className="btn-new-app"
-                  onClick={() => setSubmitted(false)}
+                  onClick={() => {
+                    setSubmitted(false);
+                    setCvFile(null);
+                  }}
                 >
                   {t.apply.newAppBtn}
                 </button>
@@ -101,6 +153,22 @@ export default function Apply() {
           ) : (
             <form onSubmit={handleSubmit} className="apply-form">
               <h2 className="form-heading">{t.apply.formHeading}</h2>
+
+              {errorMsg && (
+                <div
+                  style={{
+                    background: "#fef2f2",
+                    border: "1px solid #fecaca",
+                    color: "#b91c1c",
+                    padding: "0.75rem 1rem",
+                    borderRadius: "0.6rem",
+                    fontSize: "0.9rem",
+                    fontWeight: 600,
+                  }}
+                >
+                  {errorMsg}
+                </div>
+              )}
 
               <div className="form-row">
                 <div className="form-group">
@@ -161,12 +229,7 @@ export default function Apply() {
               <div className="form-row">
                 <div className="form-group">
                   <label htmlFor="major">{t.apply.majorLabel}</label>
-                  <select
-                    id="major"
-                    name="major"
-                    value={formData.major}
-                    onChange={handleChange}
-                  >
+                  <select id="major" name="major" value={formData.major} onChange={handleChange}>
                     <option value="se">{t.apply.majorOptions.se}</option>
                     <option value="ai">{t.apply.majorOptions.ai}</option>
                     <option value="ia">{t.apply.majorOptions.ia}</option>
@@ -193,18 +256,49 @@ export default function Apply() {
                 </div>
               </div>
 
+              <div className="form-row">
+                <div className="form-group">
+                  <label htmlFor="englishLevel">{t.apply.levelLabel}</label>
+                  <select
+                    id="englishLevel"
+                    name="englishLevel"
+                    value={formData.englishLevel}
+                    onChange={handleChange}
+                  >
+                    <option value="beginner">{t.apply.levelOptions.beginner}</option>
+                    <option value="intermediate">{t.apply.levelOptions.intermediate}</option>
+                    <option value="advanced">{t.apply.levelOptions.advanced}</option>
+                  </select>
+                </div>
+
+                <div className="form-group">
+                  <label htmlFor="cvUrl">
+                    <Link2 size={14} style={{ display: "inline", marginRight: 4 }} />
+                    Link CV / Portfolio (Google Drive, LinkedIn...)
+                  </label>
+                  <input
+                    type="url"
+                    id="cvUrl"
+                    name="cvUrl"
+                    placeholder="https://drive.google.com/..."
+                    value={formData.cvUrl}
+                    onChange={handleChange}
+                  />
+                </div>
+              </div>
+
               <div className="form-group">
-                <label htmlFor="englishLevel">{t.apply.levelLabel}</label>
-                <select
-                  id="englishLevel"
-                  name="englishLevel"
-                  value={formData.englishLevel}
-                  onChange={handleChange}
-                >
-                  <option value="beginner">{t.apply.levelOptions.beginner}</option>
-                  <option value="intermediate">{t.apply.levelOptions.intermediate}</option>
-                  <option value="advanced">{t.apply.levelOptions.advanced}</option>
-                </select>
+                <label htmlFor="cvFile">
+                  <Upload size={14} style={{ display: "inline", marginRight: 4 }} />
+                  Hoặc tải lên file CV trực tiếp (PDF / DOCX, tối đa 10MB)
+                </label>
+                <input
+                  type="file"
+                  id="cvFile"
+                  accept=".pdf,.doc,.docx"
+                  onChange={(e) => setCvFile(e.target.files?.[0] || null)}
+                  style={{ padding: "0.55rem", background: "#f9fafb" }}
+                />
               </div>
 
               <div className="form-group">
@@ -220,8 +314,8 @@ export default function Apply() {
                 />
               </div>
 
-              <button type="submit" className="btn-submit-apply">
-                <span>{t.apply.submitBtn}</span>
+              <button type="submit" className="btn-submit-apply" disabled={submitting}>
+                <span>{submitting ? "Đang gửi hồ sơ..." : t.apply.submitBtn}</span>
                 <Send size={16} strokeWidth={2.2} />
               </button>
             </form>

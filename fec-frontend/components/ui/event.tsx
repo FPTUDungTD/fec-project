@@ -1,18 +1,136 @@
 "use client";
 
-import React, { useState } from "react";
-import Link from "next/link";
+import React, { useState, useEffect, useCallback } from "react";
+import { useRouter } from "next/navigation";
+import QRCode from "qrcode";
 import { useLanguage } from "@/context/LanguageContext";
-import { Users, Mic, Clock, MapPin, ArrowRight } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import { apiFetch } from "@/lib/api";
+import {
+  Users,
+  Mic,
+  Clock,
+  MapPin,
+  ArrowRight,
+  QrCode,
+  CheckCircle2,
+  X,
+  Ticket,
+} from "lucide-react";
 import "./event.css";
+import "./fec-modules.css";
+
+interface EventTicketDto {
+  id: number;
+  ticketCode: string;
+  eventId: number;
+  eventTitle: string;
+  eventDate: string;
+  eventTime: string;
+  eventLocation: string;
+  attendeeName: string;
+  attendeeEmail: string;
+  status: string;
+  checkedInAt?: string;
+}
+
+interface EventDto {
+  id: number;
+  title: string;
+  category: string;
+  description: string;
+  speaker?: string;
+  eventDate: string;
+  timeRange: string;
+  location: string;
+  maxCapacity: number;
+  registeredCount: number;
+  remainingSeats: number;
+  status: string;
+  myTicket?: EventTicketDto | null;
+}
 
 export default function Event() {
   const [activeTab, setActiveTab] = useState<"upcoming" | "past">("upcoming");
-  const { t } = useLanguage();
+  const [events, setEvents] = useState<EventDto[]>([]);
+  const [loading, setLoading] = useState(true);
+  const [registeringId, setRegisteringId] = useState<number | null>(null);
+  const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const [selectedTicket, setSelectedTicket] = useState<EventTicketDto | null>(null);
+  const [qrDataUrl, setQrDataUrl] = useState<string>("");
 
-  const filteredEvents = t.event.events.filter((e) => e.status === activeTab);
-  const upcomingCount = t.event.events.filter((e) => e.status === "upcoming").length;
-  const pastCount = t.event.events.filter((e) => e.status === "past").length;
+  const { t } = useLanguage();
+  const { user } = useAuth();
+  const router = useRouter();
+
+  const loadEvents = useCallback(async () => {
+    try {
+      const data = await apiFetch<EventDto[]>("/events");
+      setEvents(data);
+    } catch {
+      // ignore if offline
+    } finally {
+      setLoading(false);
+    }
+  }, []);
+
+  useEffect(() => {
+    loadEvents();
+  }, [loadEvents, user]);
+
+  useEffect(() => {
+    if (!selectedTicket) {
+      setQrDataUrl("");
+      return;
+    }
+    QRCode.toDataURL(`FEC-TICKET:${selectedTicket.ticketCode}`, {
+      width: 240,
+      margin: 2,
+      color: { dark: "#111827", light: "#ffffff" },
+    })
+      .then(setQrDataUrl)
+      .catch(() => setQrDataUrl(""));
+  }, [selectedTicket]);
+
+  const handleRegister = async (evt: EventDto) => {
+    if (!user) {
+      router.push("/login");
+      return;
+    }
+    setFeedback(null);
+    setRegisteringId(evt.id);
+    try {
+      const ticket = await apiFetch<EventTicketDto>(`/events/${evt.id}/register`, {
+        method: "POST",
+      });
+      setFeedback({
+        type: "success",
+        text: `Đăng ký thành công sự kiện "${evt.title}"! Mã vé QR của bạn đã sẵn sàng.`,
+      });
+      setSelectedTicket(ticket);
+      await loadEvents();
+    } catch (err) {
+      setFeedback({
+        type: "error",
+        text: err instanceof Error ? err.message : "Đăng ký thất bại.",
+      });
+    } finally {
+      setRegisteringId(null);
+    }
+  };
+
+  const upcomingEvents = events.filter((e) => e.status === "UPCOMING");
+  const pastEvents = events.filter((e) => e.status !== "UPCOMING");
+  const filteredEvents = activeTab === "upcoming" ? upcomingEvents : pastEvents;
+
+  const parseDateParts = (isoDate: string) => {
+    const parts = (isoDate || "2026-12-01").split("-");
+    return {
+      year: parts[0] || "2026",
+      month: `TH${parts[1] || "12"}`,
+      day: parts[2] || "01",
+    };
+  };
 
   return (
     <section className="event-page">
@@ -23,85 +141,222 @@ export default function Event() {
         </h1>
         <p className="event-subtitle">{t.event.subtitle}</p>
 
-        {/* Tab chuyển đổi Sự kiện sắp tới / Đã diễn ra */}
         <div className="event-tabs">
           <button
             type="button"
             className={`tab-btn ${activeTab === "upcoming" ? "active" : ""}`}
             onClick={() => setActiveTab("upcoming")}
           >
-            {t.event.upcomingTab} ({upcomingCount})
+            {t.event.upcomingTab} ({upcomingEvents.length})
           </button>
           <button
             type="button"
             className={`tab-btn ${activeTab === "past" ? "active" : ""}`}
             onClick={() => setActiveTab("past")}
           >
-            {t.event.pastTab} ({pastCount})
+            {t.event.pastTab} ({pastEvents.length})
           </button>
         </div>
       </div>
 
       <div className="event-container">
-        <div className="event-grid">
-          {filteredEvents.map((evt) => (
-            <article key={evt.id} className="event-card">
-              <div className="event-date-box">
-                <span className="event-day">{evt.day}</span>
-                <span className="event-month">{evt.month}</span>
-                <span className="event-year">{evt.year}</span>
-              </div>
+        {feedback && (
+          <div className={`fec-alert ${feedback.type}`}>{feedback.text}</div>
+        )}
 
-              <div className="event-body">
-                <div className="event-tags">
-                  <span className={`event-category tag-${evt.category.toLowerCase()}`}>
-                    {evt.category}
-                  </span>
-                  <span className="event-attendees">
-                    <Users size={14} strokeWidth={2} />
-                    <span>{evt.attendees}</span>
-                  </span>
-                </div>
+        {loading ? (
+          <div className="fec-card" style={{ textAlign: "center", padding: "3rem" }}>
+            Đang tải danh sách sự kiện từ hệ thống FEC...
+          </div>
+        ) : filteredEvents.length === 0 ? (
+          <div className="fec-card" style={{ textAlign: "center", padding: "3rem" }}>
+            Chưa có sự kiện nào trong mục này.
+          </div>
+        ) : (
+          <div className="event-grid">
+            {filteredEvents.map((evt) => {
+              const d = parseDateParts(evt.eventDate);
+              const pct = Math.min(
+                100,
+                Math.round((evt.registeredCount / Math.max(1, evt.maxCapacity)) * 100)
+              );
+              const isSoldOut = evt.registeredCount >= evt.maxCapacity;
 
-                <h2 className="event-name">{evt.title}</h2>
-
-                {evt.speaker && (
-                  <p className="event-speaker">
-                    <Mic size={15} strokeWidth={2.2} className="speaker-icon" />
-                    <strong>{evt.speaker}</strong>
-                  </p>
-                )}
-
-                <p className="event-desc">{evt.description}</p>
-
-                <div className="event-info-row">
-                  <div className="info-item">
-                    <Clock size={15} strokeWidth={2} className="info-lucide-icon" />
-                    <span>{evt.time}</span>
+              return (
+                <article key={evt.id} className="event-card">
+                  <div className="event-date-box">
+                    <span className="event-day">{d.day}</span>
+                    <span className="event-month">{d.month}</span>
+                    <span className="event-year">{d.year}</span>
                   </div>
-                  <div className="info-item">
-                    <MapPin size={15} strokeWidth={2} className="info-lucide-icon" />
-                    <span>{evt.location}</span>
-                  </div>
-                </div>
 
-                <div className="event-footer">
-                  {evt.status === "upcoming" ? (
-                    <Link href="/apply" className="event-action-primary">
-                      <span>{t.event.registerNow}</span>
-                      <ArrowRight size={15} strokeWidth={2.2} />
-                    </Link>
-                  ) : (
-                    <span className="event-action-secondary">
-                      {t.event.eventEnded}
-                    </span>
-                  )}
-                </div>
-              </div>
-            </article>
-          ))}
-        </div>
+                  <div className="event-body" style={{ flex: 1 }}>
+                    <div className="event-tags">
+                      <span className={`event-category tag-${evt.category.toLowerCase()}`}>
+                        {evt.category}
+                      </span>
+                      <span className="event-attendees">
+                        <Users size={14} strokeWidth={2} />
+                        <span>
+                          {evt.registeredCount}/{evt.maxCapacity} chỗ ({evt.remainingSeats} còn trống)
+                        </span>
+                      </span>
+                    </div>
+
+                    <h2 className="event-name">{evt.title}</h2>
+
+                    {evt.speaker && (
+                      <p className="event-speaker">
+                        <Mic size={15} strokeWidth={2.2} className="speaker-icon" />
+                        <strong>{evt.speaker}</strong>
+                      </p>
+                    )}
+
+                    <p className="event-desc">{evt.description}</p>
+
+                    <div style={{ margin: "0.85rem 0" }}>
+                      <div className="fec-progress-track">
+                        <div className="fec-progress-fill" style={{ width: `${pct}%` }} />
+                      </div>
+                    </div>
+
+                    <div className="event-info-row">
+                      <div className="info-item">
+                        <Clock size={15} strokeWidth={2} className="info-lucide-icon" />
+                        <span>{evt.timeRange}</span>
+                      </div>
+                      <div className="info-item">
+                        <MapPin size={15} strokeWidth={2} className="info-lucide-icon" />
+                        <span>{evt.location}</span>
+                      </div>
+                    </div>
+
+                    <div className="event-footer" style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
+                      {evt.myTicket ? (
+                        <button
+                          type="button"
+                          className="fec-btn-emerald"
+                          onClick={() => setSelectedTicket(evt.myTicket!)}
+                        >
+                          <QrCode size={16} />
+                          <span>
+                            {evt.myTicket.status === "CHECKED_IN"
+                              ? "Đã Check-in • Xem Vé QR"
+                              : "Xem Vé QR Của Tôi"}
+                          </span>
+                        </button>
+                      ) : evt.status === "UPCOMING" ? (
+                        <button
+                          type="button"
+                          className="event-action-primary"
+                          style={{ border: "none", cursor: isSoldOut ? "not-allowed" : "pointer", opacity: isSoldOut ? 0.55 : 1 }}
+                          disabled={isSoldOut || registeringId === evt.id}
+                          onClick={() => handleRegister(evt)}
+                        >
+                          <span>
+                            {isSoldOut
+                              ? "Đã hết chỗ (Sold Out)"
+                              : registeringId === evt.id
+                              ? "Đang giữ chỗ & cấp mã QR..."
+                              : user
+                              ? t.event.registerNow
+                              : "Đăng nhập để nhận Vé QR"}
+                          </span>
+                          <ArrowRight size={15} strokeWidth={2.2} />
+                        </button>
+                      ) : (
+                        <span className="event-action-secondary">{t.event.eventEnded}</span>
+                      )}
+                    </div>
+                  </div>
+                </article>
+              );
+            })}
+          </div>
+        )}
       </div>
+
+      {/* QR Ticket Modal */}
+      {selectedTicket && (
+        <div className="fec-modal-overlay" onClick={() => setSelectedTicket(null)}>
+          <div className="fec-modal" onClick={(e) => e.stopPropagation()} style={{ textAlign: "center" }}>
+            <button
+              type="button"
+              onClick={() => setSelectedTicket(null)}
+              style={{
+                position: "absolute",
+                top: 16,
+                right: 16,
+                background: "#f3f4f6",
+                border: "none",
+                borderRadius: "50%",
+                width: 34,
+                height: 34,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: "pointer",
+              }}
+            >
+              <X size={18} />
+            </button>
+
+            <div className="fec-badge">
+              <Ticket size={14} /> Vé Điện Tử FEC (UUID v4)
+            </div>
+            <h2 style={{ fontSize: "1.35rem", fontWeight: 800, color: "#111827", marginBottom: "0.35rem" }}>
+              {selectedTicket.eventTitle}
+            </h2>
+            <p style={{ fontSize: "0.88rem", color: "#6b7280", marginBottom: "1rem" }}>
+              {selectedTicket.eventDate} • {selectedTicket.eventTime} • {selectedTicket.eventLocation}
+            </p>
+
+            {qrDataUrl && (
+              <div
+                style={{
+                  display: "inline-block",
+                  padding: "0.85rem",
+                  borderRadius: "1rem",
+                  border: "2px solid #fecaca",
+                  background: "#ffffff",
+                  marginBottom: "1rem",
+                }}
+              >
+                <img src={qrDataUrl} alt="FEC Event QR Ticket" width={220} height={220} />
+              </div>
+            )}
+
+            <div
+              style={{
+                background: "#f8fafc",
+                border: "1px dashed #cbd5e1",
+                borderRadius: "0.65rem",
+                padding: "0.65rem 1rem",
+                fontFamily: "monospace",
+                fontSize: "0.85rem",
+                fontWeight: 700,
+                color: "#0f172a",
+                marginBottom: "0.9rem",
+                wordBreak: "break-all",
+              }}
+            >
+              {selectedTicket.ticketCode}
+            </div>
+
+            <div style={{ display: "flex", justifyContent: "center", gap: "0.5rem", marginBottom: "1rem" }}>
+              <span className={`fec-pill ${selectedTicket.status === "CHECKED_IN" ? "green" : "blue"}`}>
+                <CheckCircle2 size={13} /> {selectedTicket.status}
+              </span>
+              <span className="fec-pill gray">{selectedTicket.attendeeName}</span>
+            </div>
+
+            <p style={{ fontSize: "0.82rem", color: "#6b7280" }}>
+              Xuất trình mã QR này cho Ban Tổ chức khi đến sự kiện để check-in thời gian thực và
+              nhận Chứng chỉ PDF tự động.
+            </p>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

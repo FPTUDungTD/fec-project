@@ -3,7 +3,8 @@
 import React, { useState, useId } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Eye, EyeOff, ArrowRight } from "lucide-react";
+import { Eye, EyeOff, ArrowRight, KeyRound } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 import "./login.css";
 
 interface FormErrors {
@@ -13,6 +14,7 @@ interface FormErrors {
 
 export default function Login() {
   const router = useRouter();
+  const { login } = useAuth();
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -28,36 +30,21 @@ export default function Login() {
   const passwordId = useId();
   const rememberMeId = useId();
 
-  // Hàm validate chi tiết từng trường
   const validateField = (name: string, value: string): string => {
     let msg = "";
 
     if (name === "email") {
       const emailTrimmed = value.trim();
-      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
-
       if (!emailTrimmed) {
-        msg = "Vui lòng nhập địa chỉ email.";
-      } else if (!emailTrimmed.includes("@")) {
-        msg = "Email phải chứa ký tự '@'.";
-      } else if (!emailRegex.test(emailTrimmed)) {
-        msg = "Định dạng email không hợp lệ (ví dụ: example@gmail.com).";
+        msg = "Vui lòng nhập địa chỉ email hoặc username.";
       }
     }
 
     if (name === "password") {
       if (!value) {
         msg = "Vui lòng nhập mật khẩu.";
-      } else if (value.length < 8) {
-        msg = "Mật khẩu phải có ít nhất 8 ký tự.";
-      } else if (!/[a-z]/.test(value)) {
-        msg = "Mật khẩu phải chứa ít nhất 1 chữ cái thường (a-z).";
-      } else if (!/[A-Z]/.test(value)) {
-        msg = "Mật khẩu phải chứa ít nhất 1 chữ cái in hoa (A-Z).";
-      } else if (!/[0-9]/.test(value)) {
-        msg = "Mật khẩu phải chứa ít nhất 1 chữ số (0-9).";
-      } else if (!/[!@#$%^&*(),.?":{}|<>]/.test(value)) {
-        msg = "Mật khẩu phải chứa ít nhất 1 ký tự đặc biệt (@, #, $, v.v.).";
+      } else if (value.length < 6) {
+        msg = "Mật khẩu phải có ít nhất 6 ký tự.";
       }
     }
 
@@ -71,17 +58,21 @@ export default function Login() {
 
     setFormData((prev) => ({ ...prev, [name]: val }));
 
-    // Re-validate ngay khi người dùng gõ nếu trước đó đã có lỗi
     if (errors[name as keyof FormErrors]) {
       validateField(name, typeof val === "string" ? val : "");
     }
+  };
+
+  const fillDemo = (email: string, password: string) => {
+    setFormData((prev) => ({ ...prev, email, password }));
+    setErrors({});
+    setServerError("");
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     setServerError("");
 
-    // Validate toàn bộ form trước khi gửi
     const emailError = validateField("email", formData.email);
     const passwordError = validateField("password", formData.password);
 
@@ -91,14 +82,16 @@ export default function Login() {
 
     setIsLoading(true);
     try {
-      // Giả lập gửi request xác thực đăng nhập
-      await new Promise((resolve) => setTimeout(resolve, 600));
-      console.log("Submitting login payload:", formData);
-
-      // Đăng nhập thành công -> Chuyển về trang chủ
-      router.push("/");
-    } catch {
-      setServerError("Email hoặc mật khẩu không chính xác.");
+      const loggedInUser = await login(formData.email, formData.password);
+      if (loggedInUser.role === "ADMIN" || loggedInUser.role === "ORGANIZER") {
+        router.push("/admin");
+      } else {
+        router.push("/dashboard");
+      }
+    } catch (err) {
+      setServerError(
+        err instanceof Error ? err.message : "Email hoặc mật khẩu không chính xác."
+      );
     } finally {
       setIsLoading(false);
     }
@@ -116,14 +109,13 @@ export default function Login() {
         {serverError && <div className="login-alert error">{serverError}</div>}
 
         <form className="login-form" onSubmit={handleSubmit} noValidate>
-          {/* Email Field */}
           <div className="form-group">
             <label htmlFor={emailId}>Email Address</label>
             <input
               type="email"
               id={emailId}
               name="email"
-              placeholder="example@gmail.com"
+              placeholder="admin@fec.fpt.edu.vn"
               value={formData.email}
               onChange={handleChange}
               onBlur={(e) => validateField("email", e.target.value)}
@@ -134,20 +126,19 @@ export default function Login() {
             {errors.email && <span className="field-hint error">{errors.email}</span>}
           </div>
 
-          {/* Password Field */}
           <div className="form-group">
             <div className="form-label-row">
               <label htmlFor={passwordId}>Password</label>
-              <a href="#forgot" className="forgot-link">
-                Forgot password?
-              </a>
+              <Link href="/register" className="forgot-link">
+                New member?
+              </Link>
             </div>
             <div className="password-input-wrapper">
               <input
                 type={showPassword ? "text" : "password"}
                 id={passwordId}
                 name="password"
-                placeholder="Tối thiểu 8 ký tự, có hoa, thường, số, ký tự đặc biệt"
+                placeholder="Nhập mật khẩu của bạn"
                 value={formData.password}
                 onChange={handleChange}
                 onBlur={(e) => validateField("password", e.target.value)}
@@ -168,7 +159,6 @@ export default function Login() {
             {errors.password && <span className="field-hint error">{errors.password}</span>}
           </div>
 
-          {/* Remember Me */}
           <div className="login-options-row">
             <label htmlFor={rememberMeId} className="remember-me">
               <input
@@ -182,12 +172,11 @@ export default function Login() {
             </label>
           </div>
 
-          {/* Submit Button */}
           <button type="submit" className="login-btn" disabled={isLoading}>
             {isLoading ? (
               <div className="spinner-wrapper">
                 <span className="spinner" />
-                <span>Đang xử lý...</span>
+                <span>Đang xác thực JWT...</span>
               </div>
             ) : (
               <div className="login-btn-content">
@@ -199,30 +188,27 @@ export default function Login() {
         </form>
 
         <div className="divider">
-          <span>or continue with</span>
+          <span>tài khoản demo nhanh</span>
         </div>
 
-        <div className="social-auth-grid">
-          <button type="button" className="social-btn">
-            <svg viewBox="0 0 24 24" width="18" height="18">
-              <path
-                fill="#4285F4"
-                d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"
-              />
-              <path
-                fill="#34A853"
-                d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"
-              />
-              <path
-                fill="#FBBC05"
-                d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"
-              />
-              <path
-                fill="#EA4335"
-                d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"
-              />
-            </svg>
-            <span>Google</span>
+        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
+          <button
+            type="button"
+            className="social-btn"
+            style={{ fontSize: "0.78rem", padding: "0.55rem" }}
+            onClick={() => fillDemo("admin@fec.fpt.edu.vn", "Admin@123")}
+          >
+            <KeyRound size={14} color="#dd2b2b" />
+            <span>Admin Demo</span>
+          </button>
+          <button
+            type="button"
+            className="social-btn"
+            style={{ fontSize: "0.78rem", padding: "0.55rem" }}
+            onClick={() => fillDemo("member@fec.fpt.edu.vn", "Member@123")}
+          >
+            <KeyRound size={14} color="#059669" />
+            <span>Member Demo</span>
           </button>
         </div>
 

@@ -1,0 +1,1055 @@
+"use client";
+
+import React, { useState, useEffect, useCallback } from "react";
+import Link from "next/link";
+import { useAuth } from "@/context/AuthContext";
+import { apiFetch, AuthUser, BACKEND_ORIGIN } from "@/lib/api";
+import QrScannerPanel from "./QrScannerPanel";
+import {
+  Users,
+  FileCheck2,
+  Calendar,
+  QrCode,
+  BookOpen,
+  ToggleLeft,
+  ToggleRight,
+  CheckCircle2,
+  XCircle,
+  Plus,
+  Trash2,
+  Award,
+  Mail,
+  ExternalLink,
+  Download,
+  Lock,
+  Unlock,
+} from "lucide-react";
+import "@/components/ui/fec-modules.css";
+
+interface AdminOverview {
+  totalUsers: number;
+  pendingApplications: number;
+  totalApplications: number;
+  totalEvents: number;
+  totalMaterials: number;
+  totalQuizzes: number;
+  totalCertificates: number;
+  recruitmentOpen: boolean;
+}
+
+interface ApplicationItem {
+  id: number;
+  fullName: string;
+  studentId: string;
+  email: string;
+  phone: string;
+  major: string;
+  department: string;
+  englishLevel: string;
+  cvUrl?: string;
+  introduction: string;
+  status: string;
+  reviewNote?: string;
+  createdAt: string;
+}
+
+interface EventAdminItem {
+  id: number;
+  title: string;
+  category: string;
+  description: string;
+  speaker?: string;
+  eventDate: string;
+  timeRange: string;
+  location: string;
+  maxCapacity: number;
+  registeredCount: number;
+  checkedInCount: number;
+  status: string;
+}
+
+interface CertItem {
+  id: number;
+  verifyCode: string;
+  recipientName: string;
+  recipientEmail: string;
+  eventTitle: string;
+  pdfUrl: string;
+  verifyUrl: string;
+}
+
+interface MaterialItem {
+  id: number;
+  title: string;
+  category: string;
+  department: string;
+  format: string;
+  level: string;
+  topicKey?: string;
+  downloads: number;
+}
+
+interface EmailLogItem {
+  id: number;
+  recipient: string;
+  subject: string;
+  status: string;
+  createdAt: string;
+}
+
+type AdminTab = "recruitment" | "users" | "events" | "checkin" | "materials";
+
+export default function AdminConsole() {
+  const { user, isLoading, recruitment, refreshRecruitment } = useAuth();
+  const [tab, setTab] = useState<AdminTab>("recruitment");
+  const [overview, setOverview] = useState<AdminOverview | null>(null);
+  const [applications, setApplications] = useState<ApplicationItem[]>([]);
+  const [users, setUsers] = useState<AuthUser[]>([]);
+  const [events, setEvents] = useState<EventAdminItem[]>([]);
+  const [materials, setMaterials] = useState<MaterialItem[]>([]);
+  const [emailLogs, setEmailLogs] = useState<EmailLogItem[]>([]);
+  const [banner, setBanner] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
+
+  // Recruitment config inputs
+  const [recTitle, setRecTitle] = useState(recruitment.recruitmentTitle);
+  const [recDeadline, setRecDeadline] = useState(recruitment.recruitmentDeadline);
+
+  // Event creation form
+  const [showEventForm, setShowEventForm] = useState(false);
+  const [newEvent, setNewEvent] = useState({
+    title: "",
+    category: "Workshop",
+    description: "",
+    speaker: "",
+    eventDate: "2026-12-20",
+    timeRange: "14:00 - 17:00",
+    location: "Hội trường Beta, FPTU Hòa Lạc",
+    maxCapacity: 100,
+    status: "UPCOMING",
+  });
+
+  // Certificates viewer per event
+  const [selectedEventCerts, setSelectedEventCerts] = useState<{
+    eventId: number;
+    eventTitle: string;
+    certs: CertItem[];
+  } | null>(null);
+
+  // Material creation form
+  const [showMatForm, setShowMatForm] = useState(false);
+  const [newMat, setNewMat] = useState({
+    title: "",
+    description: "",
+    category: "grammar",
+    department: "ACADEMIC",
+    format: "PDF",
+    level: "Trung cấp",
+    fileSize: "2.0 MB",
+    topicKey: "tenses",
+    tags: "Grammar, FEC",
+    contentMarkdown: "",
+  });
+
+  const isAdmin = user?.role === "ADMIN";
+  const isStaff = user && (user.role === "ADMIN" || user.role === "ORGANIZER");
+
+  const loadAll = useCallback(async () => {
+    if (!user || !isStaff) return;
+    try {
+      const evts = await apiFetch<EventAdminItem[]>("/events");
+      setEvents(evts);
+      const mats = await apiFetch<MaterialItem[]>("/materials", { auth: false });
+      setMaterials(mats);
+
+      if (isAdmin) {
+        const [ov, apps, usrs, logs] = await Promise.all([
+          apiFetch<AdminOverview>("/admin/overview"),
+          apiFetch<ApplicationItem[]>("/admin/applications"),
+          apiFetch<AuthUser[]>("/admin/users"),
+          apiFetch<EmailLogItem[]>("/admin/email-logs"),
+        ]);
+        setOverview(ov);
+        setApplications(apps);
+        setUsers(usrs);
+        setEmailLogs(logs);
+      }
+    } catch {
+      // ignore
+    }
+  }, [user, isStaff, isAdmin]);
+
+  useEffect(() => {
+    loadAll();
+  }, [loadAll]);
+
+  useEffect(() => {
+    setRecTitle(recruitment.recruitmentTitle);
+    setRecDeadline(recruitment.recruitmentDeadline);
+  }, [recruitment]);
+
+  const handleToggleRecruitment = async (nextOpen: boolean) => {
+    setBanner(null);
+    try {
+      await apiFetch("/admin/settings/recruitment", {
+        method: "PUT",
+        body: JSON.stringify({
+          recruitmentOpen: nextOpen,
+          recruitmentTitle: recTitle,
+          recruitmentDeadline: recDeadline,
+        }),
+      });
+      await refreshRecruitment();
+      await loadAll();
+      setBanner({
+        type: "success",
+        text: nextOpen
+          ? "Đã BẬT Cổng Tuyển quân! Nút Apply ngoài Landing Page đã tự động kích hoạt."
+          : "Đã TẮT Cổng Tuyển quân! Nút Apply ngoài Landing Page đã tự động vô hiệu hóa.",
+      });
+    } catch (err) {
+      setBanner({ type: "error", text: err instanceof Error ? err.message : "Lỗi cập nhật." });
+    }
+  };
+
+  const handleApproveApp = async (app: ApplicationItem) => {
+    setBanner(null);
+    try {
+      const res = await apiFetch<{
+        newlyCreatedAccount: boolean;
+        temporaryPassword?: string;
+        emailStatus: string;
+        user: AuthUser;
+      }>(`/admin/applications/${app.id}/approve`, { method: "POST" });
+
+      setBanner({
+        type: "success",
+        text: res.newlyCreatedAccount
+          ? `Đã duyệt ${app.fullName}! Tạo mới tài khoản MEMBER (${res.user.email} | MK tạm: ${res.temporaryPassword}) & gửi email [${res.emailStatus}].`
+          : `Đã duyệt ${app.fullName}! Tự động nâng cấp tài khoản ${res.user.email} lên role MEMBER & gửi email [${res.emailStatus}].`,
+      });
+      await loadAll();
+    } catch (err) {
+      setBanner({ type: "error", text: err instanceof Error ? err.message : "Lỗi duyệt đơn." });
+    }
+  };
+
+  const handleRejectApp = async (app: ApplicationItem) => {
+    setBanner(null);
+    try {
+      await apiFetch(`/admin/applications/${app.id}/reject`, {
+        method: "POST",
+        body: JSON.stringify({ reviewNote: "Hẹn gặp lại bạn ở đợt tuyển tiếp theo của FEC!" }),
+      });
+      setBanner({ type: "info", text: `Đã từ chối đơn của ${app.fullName} và gửi email thông báo.` });
+      await loadAll();
+    } catch (err) {
+      setBanner({ type: "error", text: err instanceof Error ? err.message : "Lỗi từ chối đơn." });
+    }
+  };
+
+  const handleChangeRole = async (userId: number, role: string) => {
+    try {
+      await apiFetch(`/admin/users/${userId}/role`, {
+        method: "PUT",
+        body: JSON.stringify({ role }),
+      });
+      setBanner({ type: "success", text: `Đã cập nhật vai trò người dùng #${userId} thành ${role}.` });
+      await loadAll();
+    } catch (err) {
+      setBanner({ type: "error", text: err instanceof Error ? err.message : "Lỗi đổi vai trò." });
+    }
+  };
+
+  const handleToggleUserState = async (u: AuthUser) => {
+    try {
+      await apiFetch(`/admin/users/${u.userId}/state`, {
+        method: "PUT",
+        body: JSON.stringify({ state: !u.state }),
+      });
+      await loadAll();
+    } catch (err) {
+      setBanner({ type: "error", text: err instanceof Error ? err.message : "Lỗi cập nhật trạng thái." });
+    }
+  };
+
+  const handleCreateEvent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await apiFetch("/admin/events", {
+        method: "POST",
+        body: JSON.stringify(newEvent),
+      });
+      setShowEventForm(false);
+      setNewEvent({
+        title: "",
+        category: "Workshop",
+        description: "",
+        speaker: "",
+        eventDate: "2026-12-20",
+        timeRange: "14:00 - 17:00",
+        location: "Hội trường Beta, FPTU Hòa Lạc",
+        maxCapacity: 100,
+        status: "UPCOMING",
+      });
+      setBanner({ type: "success", text: "Đã tạo sự kiện mới thành công!" });
+      await loadAll();
+    } catch (err) {
+      setBanner({ type: "error", text: err instanceof Error ? err.message : "Lỗi tạo sự kiện." });
+    }
+  };
+
+  const handleDeleteEvent = async (id: number) => {
+    if (!confirm("Xác nhận xóa sự kiện này?")) return;
+    try {
+      await apiFetch(`/admin/events/${id}`, { method: "DELETE" });
+      await loadAll();
+    } catch (err) {
+      setBanner({ type: "error", text: err instanceof Error ? err.message : "Lỗi xóa sự kiện." });
+    }
+  };
+
+  const handleGenerateCertificates = async (evt: EventAdminItem) => {
+    setBanner({ type: "info", text: `Đang đưa tác vụ xuất PDF chứng chỉ hàng loạt cho "${evt.title}" vào hàng đợi Async...` });
+    try {
+      const job = await apiFetch<{ jobId: string; status: string; totalCount: number }>(
+        `/admin/events/${evt.id}/certificates/generate`,
+        { method: "POST" }
+      );
+      // Poll job briefly to show completion
+      for (let i = 0; i < 12; i++) {
+        await new Promise((r) => setTimeout(r, 350));
+        const status = await apiFetch<{ status: string; processedCount: number; totalCount: number }>(
+          `/admin/certificate-jobs/${job.jobId}`
+        );
+        if (status.status === "COMPLETED") {
+          const certs = await apiFetch<CertItem[]>(`/admin/events/${evt.id}/certificates`);
+          setSelectedEventCerts({ eventId: evt.id, eventTitle: evt.title, certs });
+          setBanner({
+            type: "success",
+            text: `Hoàn tất Job ${job.jobId}: Đã xuất ${status.processedCount}/${status.totalCount} chứng chỉ PDF cho những người đã Check-in!`,
+          });
+          await loadAll();
+          return;
+        }
+      }
+      setBanner({ type: "info", text: `Job ${job.jobId} đang xử lý nền (Async Queue).` });
+    } catch (err) {
+      setBanner({ type: "error", text: err instanceof Error ? err.message : "Lỗi xuất chứng chỉ." });
+    }
+  };
+
+  const handleCreateMaterial = async (e: React.FormEvent) => {
+    e.preventDefault();
+    try {
+      await apiFetch("/admin/materials", {
+        method: "POST",
+        body: JSON.stringify(newMat),
+      });
+      setShowMatForm(false);
+      setBanner({ type: "success", text: "Đã thêm tài liệu training mới vào kho học liệu!" });
+      await loadAll();
+    } catch (err) {
+      setBanner({ type: "error", text: err instanceof Error ? err.message : "Lỗi thêm tài liệu." });
+    }
+  };
+
+  if (isLoading) {
+    return (
+      <section className="fec-section">
+        <div className="fec-container">
+          <div className="fec-card" style={{ textAlign: "center", padding: "3rem" }}>
+            Đang kiểm tra quyền truy cập Admin...
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  if (!user || !isStaff) {
+    return (
+      <section className="fec-section">
+        <div className="fec-container" style={{ maxWidth: 620 }}>
+          <div className="fec-card" style={{ textAlign: "center", padding: "3rem" }}>
+            <h2 style={{ fontWeight: 900, color: "#b91c1c", marginBottom: "0.5rem" }}>
+              Khu Vực Dành Riêng Cho Ban Quản Trị (ADMIN / ORGANIZER)
+            </h2>
+            <p style={{ color: "#6b7280", marginBottom: "1.25rem" }}>
+              Vui lòng đăng nhập bằng tài khoản Quản trị viên (<code>admin@fec.fpt.edu.vn</code> /{" "}
+              <code>Admin@123</code>) để truy cập bảng điều khiển.
+            </p>
+            <Link href="/login" className="fec-btn-primary">
+              Đến Trang Đăng Nhập
+            </Link>
+          </div>
+        </div>
+      </section>
+    );
+  }
+
+  return (
+    <section className="fec-section">
+      <div className="fec-container" style={{ maxWidth: 1240 }}>
+        {/* Overview KPI Row */}
+        {overview && (
+          <div className="fec-grid-4" style={{ marginBottom: "1.5rem" }}>
+            <div className="fec-stat-card">
+              <div>
+                <div className="fec-stat-label">Đơn Apply Chờ Duyệt</div>
+                <div className="fec-stat-value">{overview.pendingApplications}</div>
+              </div>
+              <div className="fec-stat-icon">
+                <FileCheck2 size={22} />
+              </div>
+            </div>
+            <div className="fec-stat-card">
+              <div>
+                <div className="fec-stat-label">Tổng Tài Khoản Hệ Thống</div>
+                <div className="fec-stat-value">{overview.totalUsers}</div>
+              </div>
+              <div className="fec-stat-icon">
+                <Users size={22} />
+              </div>
+            </div>
+            <div className="fec-stat-card">
+              <div>
+                <div className="fec-stat-label">Sự Kiện & Workshop</div>
+                <div className="fec-stat-value">{overview.totalEvents}</div>
+              </div>
+              <div className="fec-stat-icon">
+                <Calendar size={22} />
+              </div>
+            </div>
+            <div className="fec-stat-card">
+              <div>
+                <div className="fec-stat-label">Chứng Chỉ PDF Đã Cấp</div>
+                <div className="fec-stat-value">{overview.totalCertificates}</div>
+              </div>
+              <div className="fec-stat-icon">
+                <Award size={22} />
+              </div>
+            </div>
+          </div>
+        )}
+
+        {banner && <div className={`fec-alert ${banner.type}`}>{banner.text}</div>}
+
+        {/* Navigation Tabs */}
+        <div className="fec-tabs">
+          {isAdmin && (
+            <button
+              type="button"
+              className={`fec-tab-btn ${tab === "recruitment" ? "active" : ""}`}
+              onClick={() => setTab("recruitment")}
+            >
+              <FileCheck2 size={16} /> Tuyển quân & Đơn Apply ({applications.filter((a) => a.status === "PENDING").length})
+            </button>
+          )}
+          {isAdmin && (
+            <button
+              type="button"
+              className={`fec-tab-btn ${tab === "users" ? "active" : ""}`}
+              onClick={() => setTab("users")}
+            >
+              <Users size={16} /> Thành viên & Phân quyền ({users.length})
+            </button>
+          )}
+          <button
+            type="button"
+            className={`fec-tab-btn ${tab === "events" ? "active" : ""}`}
+            onClick={() => setTab("events")}
+          >
+            <Calendar size={16} /> Sự kiện & Chứng chỉ PDF ({events.length})
+          </button>
+          <button
+            type="button"
+            className={`fec-tab-btn ${tab === "checkin" ? "active" : ""}`}
+            onClick={() => setTab("checkin")}
+          >
+            <QrCode size={16} /> Quét QR Check-in
+          </button>
+          {isAdmin && (
+            <button
+              type="button"
+              className={`fec-tab-btn ${tab === "materials" ? "active" : ""}`}
+              onClick={() => setTab("materials")}
+            >
+              <BookOpen size={16} /> Kho Học liệu Training ({materials.length})
+            </button>
+          )}
+        </div>
+
+        {/* TAB 1: RECRUITMENT TOGGLE + APPLICATIONS */}
+        {tab === "recruitment" && isAdmin && (
+          <div style={{ display: "flex", flexDirection: "column", gap: "1.5rem" }}>
+            <div className="fec-card" style={{ borderLeft: "4px solid rgb(221, 43, 43)" }}>
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
+                <div>
+                  <h2 style={{ fontSize: "1.15rem", fontWeight: 800 }}>
+                    Cấu Hình Cổng Tuyển Quân (Recruitment Toggle)
+                  </h2>
+                  <p style={{ fontSize: "0.88rem", color: "#4b5563" }}>
+                    Bật/tắt đợt tuyển thành viên — nút <strong>Apply</strong> trên Landing Page sẽ tự động kích hoạt hoặc vô hiệu hóa theo cờ này.
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  className={recruitment.recruitmentOpen ? "fec-btn-emerald" : "fec-btn-primary"}
+                  onClick={() => handleToggleRecruitment(!recruitment.recruitmentOpen)}
+                >
+                  {recruitment.recruitmentOpen ? <ToggleRight size={20} /> : <ToggleLeft size={20} />}
+                  <span>
+                    {recruitment.recruitmentOpen ? "ĐANG MỞ — Bấm để Đóng" : "ĐANG ĐÓNG — Bấm để Mở"}
+                  </span>
+                </button>
+              </div>
+              <div className="fec-grid-2" style={{ marginTop: "1rem" }}>
+                <input
+                  className="fec-input"
+                  value={recTitle}
+                  onChange={(e) => setRecTitle(e.target.value)}
+                  placeholder="Tên đợt tuyển quân..."
+                />
+                <div style={{ display: "flex", gap: "0.5rem" }}>
+                  <input
+                    className="fec-input"
+                    value={recDeadline}
+                    onChange={(e) => setRecDeadline(e.target.value)}
+                    placeholder="Hạn chót (VD: 31/12/2026)"
+                  />
+                  <button
+                    type="button"
+                    className="fec-btn-secondary"
+                    onClick={() => handleToggleRecruitment(recruitment.recruitmentOpen)}
+                  >
+                    Lưu thông tin
+                  </button>
+                </div>
+              </div>
+            </div>
+
+            <div className="fec-card">
+              <h3 style={{ fontSize: "1.1rem", fontWeight: 800, marginBottom: "1rem" }}>
+                Danh Sách Đơn Ứng Tuyển Thành Viên ({applications.length})
+              </h3>
+              <div className="fec-table-wrap">
+                <table className="fec-table">
+                  <thead>
+                    <tr>
+                      <th>Ứng viên</th>
+                      <th>Ban nguyện vọng</th>
+                      <th>Trình độ & CV</th>
+                      <th>Giới thiệu</th>
+                      <th>Trạng thái</th>
+                      <th>Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {applications.map((app) => (
+                      <tr key={app.id}>
+                        <td>
+                          <div style={{ fontWeight: 800 }}>{app.fullName}</div>
+                          <div style={{ fontSize: "0.78rem", color: "#6b7280" }}>
+                            {app.studentId} • {app.email}
+                          </div>
+                        </td>
+                        <td>
+                          <span className="fec-pill blue">{app.department}</span>
+                        </td>
+                        <td>
+                          <div style={{ fontSize: "0.82rem", fontWeight: 600 }}>{app.englishLevel}</div>
+                          {app.cvUrl && (
+                            <a
+                              href={app.cvUrl.startsWith("/api") ? `${BACKEND_ORIGIN}${app.cvUrl}` : app.cvUrl}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              style={{ fontSize: "0.78rem", color: "#dd2b2b", fontWeight: 700 }}
+                            >
+                              Xem CV <ExternalLink size={12} style={{ display: "inline" }} />
+                            </a>
+                          )}
+                        </td>
+                        <td style={{ maxWidth: 260, fontSize: "0.82rem", color: "#4b5563" }}>
+                          {app.introduction}
+                        </td>
+                        <td>
+                          <span
+                            className={`fec-pill ${
+                              app.status === "APPROVED"
+                                ? "green"
+                                : app.status === "REJECTED"
+                                ? "red"
+                                : "amber"
+                            }`}
+                          >
+                            {app.status}
+                          </span>
+                        </td>
+                        <td>
+                          {app.status === "PENDING" ? (
+                            <div style={{ display: "flex", gap: "0.4rem" }}>
+                              <button
+                                type="button"
+                                className="fec-btn-emerald"
+                                style={{ padding: "0.4rem 0.7rem", fontSize: "0.78rem" }}
+                                onClick={() => handleApproveApp(app)}
+                              >
+                                <CheckCircle2 size={14} /> Duyệt
+                              </button>
+                              <button
+                                type="button"
+                                className="fec-btn-secondary"
+                                style={{ padding: "0.4rem 0.7rem", fontSize: "0.78rem" }}
+                                onClick={() => handleRejectApp(app)}
+                              >
+                                <XCircle size={14} /> Từ chối
+                              </button>
+                            </div>
+                          ) : (
+                            <span style={{ fontSize: "0.78rem", color: "#6b7280" }}>Đã xử lý</span>
+                          )}
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {emailLogs.length > 0 && (
+              <div className="fec-card">
+                <h3 style={{ fontSize: "1rem", fontWeight: 800, marginBottom: "0.75rem", display: "flex", alignItems: "center", gap: "0.4rem" }}>
+                  <Mail size={16} color="#dd2b2b" /> Nhật Ký Gửi Email Tự Động (SMTP / Preview)
+                </h3>
+                <div className="fec-table-wrap">
+                  <table className="fec-table">
+                    <thead>
+                      <tr>
+                        <th>Người nhận</th>
+                        <th>Tiêu đề</th>
+                        <th>Trạng thái</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {emailLogs.slice(0, 8).map((em) => (
+                        <tr key={em.id}>
+                          <td style={{ fontWeight: 700 }}>{em.recipient}</td>
+                          <td>{em.subject}</td>
+                          <td>
+                            <span className="fec-pill green">{em.status}</span>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 2: USERS & RBAC */}
+        {tab === "users" && isAdmin && (
+          <div className="fec-card">
+            <h3 style={{ fontSize: "1.1rem", fontWeight: 800, marginBottom: "1rem" }}>
+              Quản Lý Tài Khoản & Phân Quyền RBAC
+            </h3>
+            <div className="fec-table-wrap">
+              <table className="fec-table">
+                <thead>
+                  <tr>
+                    <th>Thành viên</th>
+                    <th>Email / MSSV</th>
+                    <th>Ban</th>
+                    <th>Vai trò (Role)</th>
+                    <th>Trạng thái</th>
+                    <th>Khóa / Mở</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {users.map((u) => (
+                    <tr key={u.userId}>
+                      <td style={{ fontWeight: 800 }}>{u.fullName || u.username}</td>
+                      <td>
+                        <div>{u.email}</div>
+                        <div style={{ fontSize: "0.78rem", color: "#6b7280" }}>{u.studentId || "—"}</div>
+                      </td>
+                      <td>{u.department || "—"}</td>
+                      <td>
+                        <select
+                          className="fec-select"
+                          style={{ width: 140, padding: "0.35rem 0.6rem", fontSize: "0.82rem" }}
+                          value={u.role}
+                          onChange={(e) => handleChangeRole(u.userId, e.target.value)}
+                        >
+                          <option value="ADMIN">ADMIN</option>
+                          <option value="ORGANIZER">ORGANIZER</option>
+                          <option value="MEMBER">MEMBER</option>
+                          <option value="GUEST">GUEST</option>
+                          <option value="PENDING">PENDING</option>
+                        </select>
+                      </td>
+                      <td>
+                        <span className={`fec-pill ${u.state ? "green" : "red"}`}>
+                          {u.state ? "ACTIVE" : "LOCKED"}
+                        </span>
+                      </td>
+                      <td>
+                        <button
+                          type="button"
+                          className="fec-btn-secondary"
+                          style={{ padding: "0.35rem 0.7rem", fontSize: "0.78rem" }}
+                          onClick={() => handleToggleUserState(u)}
+                        >
+                          {u.state ? <Lock size={13} /> : <Unlock size={13} />}
+                          <span>{u.state ? "Khóa" : "Mở"}</span>
+                        </button>
+                      </td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
+        {/* TAB 3: EVENTS & ASYNC PDF CERTIFICATES */}
+        {tab === "events" && (
+          <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
+            <div className="fec-card">
+              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap", gap: "0.5rem" }}>
+                <h3 style={{ fontSize: "1.1rem", fontWeight: 800 }}>
+                  Quản Trị Sự Kiện, Sức Chứa & Xuất Chứng Chỉ Hàng Loạt (Async PDF)
+                </h3>
+                {isAdmin && (
+                  <button
+                    type="button"
+                    className="fec-btn-primary"
+                    onClick={() => setShowEventForm(!showEventForm)}
+                  >
+                    <Plus size={16} /> Tạo Sự Kiện Mới
+                  </button>
+                )}
+              </div>
+
+              {showEventForm && (
+                <form
+                  onSubmit={handleCreateEvent}
+                  style={{
+                    background: "#fafafa",
+                    border: "1px solid #e5e7eb",
+                    borderRadius: "0.85rem",
+                    padding: "1.25rem",
+                    marginBottom: "1.25rem",
+                    display: "grid",
+                    gap: "0.85rem",
+                  }}
+                >
+                  <div className="fec-grid-2">
+                    <input
+                      className="fec-input"
+                      required
+                      placeholder="Tên sự kiện *"
+                      value={newEvent.title}
+                      onChange={(e) => setNewEvent({ ...newEvent, title: e.target.value })}
+                    />
+                    <select
+                      className="fec-select"
+                      value={newEvent.category}
+                      onChange={(e) => setNewEvent({ ...newEvent, category: e.target.value })}
+                    >
+                      <option value="Workshop">Workshop</option>
+                      <option value="Talkshow">Talkshow</option>
+                      <option value="Festival">Festival</option>
+                      <option value="Competition">Competition</option>
+                    </select>
+                  </div>
+                  <div className="fec-grid-3">
+                    <input
+                      type="date"
+                      className="fec-input"
+                      value={newEvent.eventDate}
+                      onChange={(e) => setNewEvent({ ...newEvent, eventDate: e.target.value })}
+                    />
+                    <input
+                      className="fec-input"
+                      placeholder="Khung giờ (VD: 14:00 - 17:00)"
+                      value={newEvent.timeRange}
+                      onChange={(e) => setNewEvent({ ...newEvent, timeRange: e.target.value })}
+                    />
+                    <input
+                      type="number"
+                      min={1}
+                      className="fec-input"
+                      placeholder="Sức chứa tối đa"
+                      value={newEvent.maxCapacity}
+                      onChange={(e) => setNewEvent({ ...newEvent, maxCapacity: Number(e.target.value) })}
+                    />
+                  </div>
+                  <div className="fec-grid-2">
+                    <input
+                      className="fec-input"
+                      placeholder="Địa điểm *"
+                      required
+                      value={newEvent.location}
+                      onChange={(e) => setNewEvent({ ...newEvent, location: e.target.value })}
+                    />
+                    <input
+                      className="fec-input"
+                      placeholder="Diễn giả khách mời"
+                      value={newEvent.speaker}
+                      onChange={(e) => setNewEvent({ ...newEvent, speaker: e.target.value })}
+                    />
+                  </div>
+                  <textarea
+                    className="fec-textarea"
+                    rows={2}
+                    placeholder="Mô tả sự kiện..."
+                    value={newEvent.description}
+                    onChange={(e) => setNewEvent({ ...newEvent, description: e.target.value })}
+                  />
+                  <div>
+                    <button type="submit" className="fec-btn-primary">
+                      Lưu Sự Kiện
+                    </button>
+                  </div>
+                </form>
+              )}
+
+              <div className="fec-table-wrap">
+                <table className="fec-table">
+                  <thead>
+                    <tr>
+                      <th>Sự kiện</th>
+                      <th>Ngày & Địa điểm</th>
+                      <th>Đăng ký / Sức chứa</th>
+                      <th>Đã Check-in</th>
+                      <th>Thao tác</th>
+                    </tr>
+                  </thead>
+                  <tbody>
+                    {events.map((evt) => (
+                      <tr key={evt.id}>
+                        <td>
+                          <div style={{ fontWeight: 800 }}>{evt.title}</div>
+                          <span className="fec-pill red" style={{ marginTop: 4 }}>{evt.category}</span>
+                        </td>
+                        <td style={{ fontSize: "0.84rem" }}>
+                          <div>{evt.eventDate} ({evt.timeRange})</div>
+                          <div style={{ color: "#6b7280" }}>{evt.location}</div>
+                        </td>
+                        <td style={{ fontWeight: 700 }}>
+                          {evt.registeredCount} / {evt.maxCapacity}
+                        </td>
+                        <td>
+                          <span className="fec-pill green">{evt.checkedInCount} người</span>
+                        </td>
+                        <td>
+                          <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                className="fec-btn-emerald"
+                                style={{ padding: "0.4rem 0.7rem", fontSize: "0.78rem" }}
+                                onClick={() => handleGenerateCertificates(evt)}
+                              >
+                                <Award size={14} /> Xuất PDF Chứng Chỉ
+                              </button>
+                            )}
+                            {isAdmin && (
+                              <button
+                                type="button"
+                                className="fec-btn-secondary"
+                                style={{ padding: "0.4rem 0.6rem" }}
+                                onClick={() => handleDeleteEvent(evt.id)}
+                                title="Xóa sự kiện"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            )}
+                          </div>
+                        </td>
+                      </tr>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
+            </div>
+
+            {selectedEventCerts && (
+              <div className="fec-card" style={{ borderColor: "#a7f3d0" }}>
+                <h3 style={{ fontSize: "1.05rem", fontWeight: 800, marginBottom: "0.85rem", color: "#065f46" }}>
+                  Chứng Chỉ PDF Đã Cấp — {selectedEventCerts.eventTitle} ({selectedEventCerts.certs.length})
+                </h3>
+                <div className="fec-table-wrap">
+                  <table className="fec-table">
+                    <thead>
+                      <tr>
+                        <th>Người nhận</th>
+                        <th>Mã xác thực</th>
+                        <th>Tải PDF / Tra cứu</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {selectedEventCerts.certs.map((c) => (
+                        <tr key={c.id}>
+                          <td style={{ fontWeight: 700 }}>{c.recipientName}</td>
+                          <td style={{ fontFamily: "monospace", fontWeight: 700 }}>{c.verifyCode}</td>
+                          <td style={{ display: "flex", gap: "0.5rem" }}>
+                            <a
+                              href={`${BACKEND_ORIGIN}${c.pdfUrl}`}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="fec-btn-emerald"
+                              style={{ padding: "0.35rem 0.7rem", fontSize: "0.78rem" }}
+                            >
+                              <Download size={13} /> PDF
+                            </a>
+                            <Link
+                              href={`/verify/${c.verifyCode}`}
+                              className="fec-btn-secondary"
+                              style={{ padding: "0.35rem 0.7rem", fontSize: "0.78rem" }}
+                            >
+                              /verify/{c.verifyCode}
+                            </Link>
+                          </td>
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </div>
+            )}
+          </div>
+        )}
+
+        {/* TAB 4: QR CHECK-IN SCANNER */}
+        {tab === "checkin" && <QrScannerPanel onCheckinSuccess={loadAll} />}
+
+        {/* TAB 5: MATERIALS BY DEPARTMENT */}
+        {tab === "materials" && isAdmin && (
+          <div className="fec-card">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap", gap: "0.5rem" }}>
+              <h3 style={{ fontSize: "1.1rem", fontWeight: 800 }}>
+                Kho Học Liệu & Tài Liệu Training Theo Ban Chuyên Môn
+              </h3>
+              <button type="button" className="fec-btn-primary" onClick={() => setShowMatForm(!showMatForm)}>
+                <Plus size={16} /> Thêm Tài Liệu Training
+              </button>
+            </div>
+
+            {showMatForm && (
+              <form
+                onSubmit={handleCreateMaterial}
+                style={{
+                  background: "#fafafa",
+                  border: "1px solid #e5e7eb",
+                  borderRadius: "0.85rem",
+                  padding: "1.25rem",
+                  marginBottom: "1.25rem",
+                  display: "grid",
+                  gap: "0.85rem",
+                }}
+              >
+                <div className="fec-grid-2">
+                  <input
+                    className="fec-input"
+                    required
+                    placeholder="Tiêu đề tài liệu *"
+                    value={newMat.title}
+                    onChange={(e) => setNewMat({ ...newMat, title: e.target.value })}
+                  />
+                  <select
+                    className="fec-select"
+                    value={newMat.department}
+                    onChange={(e) => setNewMat({ ...newMat, department: e.target.value })}
+                  >
+                    <option value="ACADEMIC">Ban Chuyên môn (ACADEMIC)</option>
+                    <option value="EXTERNAL">Ban Đối ngoại (EXTERNAL)</option>
+                    <option value="CONTENT">Ban Nội dung (CONTENT)</option>
+                    <option value="MEDIA">Ban Truyền thông (MEDIA)</option>
+                    <option value="ALL">Chung toàn CLB (ALL)</option>
+                  </select>
+                </div>
+                <div className="fec-grid-3">
+                  <select
+                    className="fec-select"
+                    value={newMat.category}
+                    onChange={(e) => setNewMat({ ...newMat, category: e.target.value })}
+                  >
+                    <option value="grammar">Grammar</option>
+                    <option value="vocab">Vocabulary</option>
+                    <option value="ielts">IELTS</option>
+                    <option value="speaking">Speaking</option>
+                    <option value="writing">Writing</option>
+                  </select>
+                  <input
+                    className="fec-input"
+                    placeholder="Topic key AI Deep-link (VD: tenses, ielts_speaking)"
+                    value={newMat.topicKey}
+                    onChange={(e) => setNewMat({ ...newMat, topicKey: e.target.value })}
+                  />
+                  <input
+                    className="fec-input"
+                    placeholder="Trình độ (VD: Trung cấp)"
+                    value={newMat.level}
+                    onChange={(e) => setNewMat({ ...newMat, level: e.target.value })}
+                  />
+                </div>
+                <textarea
+                  className="fec-textarea"
+                  rows={2}
+                  placeholder="Mô tả ngắn..."
+                  value={newMat.description}
+                  onChange={(e) => setNewMat({ ...newMat, description: e.target.value })}
+                />
+                <textarea
+                  className="fec-textarea"
+                  rows={4}
+                  placeholder="Nội dung chi tiết bài giảng (Markdown)..."
+                  value={newMat.contentMarkdown}
+                  onChange={(e) => setNewMat({ ...newMat, contentMarkdown: e.target.value })}
+                />
+                <div>
+                  <button type="submit" className="fec-btn-primary">
+                    Xuất Bản Tài Liệu
+                  </button>
+                </div>
+              </form>
+            )}
+
+            <div className="fec-table-wrap">
+              <table className="fec-table">
+                <thead>
+                  <tr>
+                    <th>Tài liệu</th>
+                    <th>Ban</th>
+                    <th>Danh mục</th>
+                    <th>AI Topic Key</th>
+                    <th>Lượt tải</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {materials.map((m) => (
+                    <tr key={m.id}>
+                      <td>
+                        <Link href={`/material/${m.id}`} style={{ fontWeight: 700, color: "#111827" }}>
+                          {m.title}
+                        </Link>
+                      </td>
+                      <td>
+                        <span className="fec-pill red">{m.department}</span>
+                      </td>
+                      <td>{m.category}</td>
+                      <td style={{ fontFamily: "monospace", fontSize: "0.82rem" }}>{m.topicKey || "—"}</td>
+                      <td>{m.downloads}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+      </div>
+    </section>
+  );
+}

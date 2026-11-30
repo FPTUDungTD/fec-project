@@ -2,15 +2,36 @@
 
 import { useState } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
-import { Menu, X, LogIn, UserPlus } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
+import {
+  Menu,
+  X,
+  LogIn,
+  UserPlus,
+  LogOut,
+  ShieldCheck,
+  LayoutDashboard,
+  Sparkles,
+} from "lucide-react";
 import LanguageSwitcher from "./LanguageSwitcher";
 import "./narbar.css";
 
 export default function Narbar() {
-  const [isApplyOpen] = useState<boolean>(false);
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
+  const { user, recruitment, logout } = useAuth();
+  const router = useRouter();
+
+  const isApplyOpen = recruitment.recruitmentOpen;
+  const isStaff = user && (user.role === "ADMIN" || user.role === "ORGANIZER");
+
+  const handleLogout = async () => {
+    await logout();
+    setMobileMenuOpen(false);
+    router.push("/");
+  };
 
   return (
     <header className="Header">
@@ -32,25 +53,56 @@ export default function Narbar() {
               {t.navbar.applyNow}
             </Link>
           ) : (
-            <span
-              className="Button-apply-disabled"
-              title={t.navbar.applyTooltip}
-            >
+            <span className="Button-apply-disabled" title={t.navbar.applyTooltip}>
               {t.navbar.applyClosed}
             </span>
           )}
 
-          <Link href="/login" className="Button-login">
-            <LogIn size={15} strokeWidth={2.2} />
-            <span>{t.navbar.login}</span>
-          </Link>
-          <Link href="/register" className="Button-signin">
-            <UserPlus size={15} strokeWidth={2.2} />
-            <span>{t.navbar.signup}</span>
-          </Link>
+          {user ? (
+            <div className="Header-user-actions">
+              <Link href="/dashboard" className="Button-dashboard" title="Tiến độ & Vé của tôi">
+                <LayoutDashboard size={15} strokeWidth={2.2} />
+                <span>{locale === "vi" ? "Tiến độ" : "Dashboard"}</span>
+              </Link>
+
+              {isStaff && (
+                <Link href="/admin" className="Button-admin-link">
+                  <ShieldCheck size={15} strokeWidth={2.2} />
+                  <span>Admin</span>
+                </Link>
+              )}
+
+              <div className="Header-user-pill">
+                <span className="Header-user-name">{user.fullName || user.username}</span>
+                <span className={`Header-role-tag role-${user.role.toLowerCase()}`}>
+                  {user.role}
+                </span>
+              </div>
+
+              <button
+                type="button"
+                className="Button-logout"
+                onClick={handleLogout}
+                title={locale === "vi" ? "Đăng xuất" : "Logout"}
+              >
+                <LogOut size={15} strokeWidth={2.2} />
+              </button>
+            </div>
+          ) : (
+            <>
+              <Link href="/login" className="Button-login">
+                <LogIn size={15} strokeWidth={2.2} />
+                <span>{t.navbar.login}</span>
+              </Link>
+              <Link href="/register" className="Button-signin">
+                <UserPlus size={15} strokeWidth={2.2} />
+                <span>{t.navbar.signup}</span>
+              </Link>
+            </>
+          )}
         </div>
 
-        {/* Mobile controls: Lang switcher + Hamburger toggle */}
+        {/* Mobile controls */}
         <div className="Header-mobile-controls">
           <LanguageSwitcher theme="light" showText={false} />
           <button
@@ -81,28 +133,66 @@ export default function Narbar() {
             <Link href="/material" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
               {t.subnav.material}
             </Link>
+            <Link href="/practice" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
+              {locale === "vi" ? "Luyện tập Quiz" : "Quiz Practice"}
+            </Link>
+            <Link href="/tutor" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
+              <Sparkles size={14} style={{ display: "inline", marginRight: 6 }} />
+              {locale === "vi" ? "Gia sư AI 24/7" : "AI English Tutor"}
+            </Link>
+            <Link href="/verify" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
+              {locale === "vi" ? "Tra cứu chứng chỉ" : "Verify Certificate"}
+            </Link>
             <Link href="/about" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
               {t.subnav.about}
             </Link>
+            {isApplyOpen && (
+              <Link href="/apply" className="mobile-nav-link" style={{ color: "#059669" }} onClick={() => setMobileMenuOpen(false)}>
+                {t.navbar.applyNow}
+              </Link>
+            )}
           </div>
 
           <div className="mobile-menu-auth">
-            <Link
-              href="/login"
-              className="mobile-auth-btn login-btn-subtle"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              <LogIn size={16} strokeWidth={2.2} />
-              <span>{t.navbar.login}</span>
-            </Link>
-            <Link
-              href="/register"
-              className="mobile-auth-btn signup-btn-primary"
-              onClick={() => setMobileMenuOpen(false)}
-            >
-              <UserPlus size={16} strokeWidth={2.2} />
-              <span>{t.navbar.signup}</span>
-            </Link>
+            {user ? (
+              <>
+                <Link
+                  href={isStaff ? "/admin" : "/dashboard"}
+                  className="mobile-auth-btn signup-btn-primary"
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  <LayoutDashboard size={16} strokeWidth={2.2} />
+                  <span>{isStaff ? "Admin Console" : "Dashboard"}</span>
+                </Link>
+                <button
+                  type="button"
+                  className="mobile-auth-btn login-btn-subtle"
+                  onClick={handleLogout}
+                >
+                  <LogOut size={16} strokeWidth={2.2} />
+                  <span>{locale === "vi" ? "Đăng xuất" : "Logout"}</span>
+                </button>
+              </>
+            ) : (
+              <>
+                <Link
+                  href="/login"
+                  className="mobile-auth-btn login-btn-subtle"
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  <LogIn size={16} strokeWidth={2.2} />
+                  <span>{t.navbar.login}</span>
+                </Link>
+                <Link
+                  href="/register"
+                  className="mobile-auth-btn signup-btn-primary"
+                  onClick={() => setMobileMenuOpen(false)}
+                >
+                  <UserPlus size={16} strokeWidth={2.2} />
+                  <span>{t.navbar.signup}</span>
+                </Link>
+              </>
+            )}
           </div>
         </div>
       )}

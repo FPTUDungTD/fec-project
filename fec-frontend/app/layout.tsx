@@ -1,12 +1,14 @@
 import type { Metadata } from "next";
 import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
+import { AuthProvider } from "@/context/AuthContext";
 
 export const metadata: Metadata = {
   title: "FEC - FPTU English Club",
-  description: "FPTU English Club - Be nice, Be kind, Be smart. Dynamic English community at FPT University.",
+  description:
+    "FPTU English Club - Be nice, Be kind, Be smart. Dynamic English community at FPT University.",
   icons: {
-    icon: "/fec-frontend/favicon.ico",
+    icon: "/favicon.ico",
   },
 };
 
@@ -18,7 +20,9 @@ export default function RootLayout({
   return (
     <html lang="vi" suppressHydrationWarning>
       <body suppressHydrationWarning>
-        <LanguageProvider>{children}</LanguageProvider>
+        <LanguageProvider>
+          <AuthProvider>{children}</AuthProvider>
+        </LanguageProvider>
       </body>
     </html>
   );

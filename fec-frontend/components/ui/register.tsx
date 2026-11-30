@@ -4,6 +4,7 @@ import React, { useState, useId } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Eye, EyeOff, UserPlus } from "lucide-react";
+import { useAuth } from "@/context/AuthContext";
 import "./register.css";
 
 interface FormErrors {
@@ -17,6 +18,7 @@ interface FormErrors {
 
 export default function Register() {
   const router = useRouter();
+  const { register } = useAuth();
   const [formData, setFormData] = useState({
     fullName: "",
     username: "",
@@ -38,7 +40,6 @@ export default function Register() {
   const confirmPasswordId = useId();
   const agreeTermsId = useId();
 
-  // Đánh giá thanh độ mạnh mật khẩu (0 - 4 điểm)
   const getPasswordStrength = (pass: string) => {
     let score = 0;
     if (pass.length >= 8) score++;
@@ -52,7 +53,6 @@ export default function Register() {
   const strengthLabels = ["Rất yếu", "Yếu", "Trung bình", "Khá mạnh", "Rất an toàn"];
   const strengthColors = ["#ef4444", "#f97316", "#eab308", "#3b82f6", "#22c55e"];
 
-  // Hàm validate từng trường và trả về câu báo lỗi
   const validateField = (name: string, value: string | boolean, currentForm = formData): string => {
     let msg = "";
 
@@ -83,7 +83,7 @@ export default function Register() {
           if (!emailTrimmed) {
             msg = "Vui lòng nhập địa chỉ email.";
           } else if (!emailTrimmed.includes("@") || !emailRegex.test(emailTrimmed)) {
-            msg = "Email không đúng định dạng (phải chứa '@' và tên miền, ví dụ: name@gmail.com).";
+            msg = "Email không đúng định dạng (ví dụ: name@fpt.edu.vn).";
           }
         }
         break;
@@ -93,7 +93,6 @@ export default function Register() {
           if (!value) {
             msg = "Vui lòng nhập mật khẩu.";
           } else {
-            // Gộp tất cả các điều kiện mật khẩu vào kiểm tra một lần
             const isLongEnough = value.length >= 8;
             const hasLower = /[a-z]/.test(value);
             const hasUpper = /[A-Z]/.test(value);
@@ -137,13 +136,11 @@ export default function Register() {
     const nextForm = { ...formData, [name]: val };
     setFormData(nextForm);
 
-    // Xóa/cập nhật lỗi trực tiếp khi người dùng đang sửa
     if (errors[name as keyof FormErrors]) {
       const fieldError = validateField(name, val, nextForm);
       setErrors((prev) => ({ ...prev, [name]: fieldError }));
     }
 
-    // Nếu gõ lại mật khẩu chính, kiểm tra ngay khớp với ô confirm
     if (name === "password" && nextForm.confirmPassword) {
       const confirmErr = nextForm.confirmPassword !== val ? "Mật khẩu xác nhận không khớp." : "";
       setErrors((prev) => ({ ...prev, confirmPassword: confirmErr }));
@@ -161,7 +158,6 @@ export default function Register() {
     e.preventDefault();
     setServerError("");
 
-    // Validate toàn bộ các trường cùng lúc
     const currentErrors: FormErrors = {
       fullName: validateField("fullName", formData.fullName, formData),
       username: validateField("username", formData.username, formData),
@@ -172,23 +168,25 @@ export default function Register() {
     };
 
     setErrors(currentErrors);
-
-    // Kiểm tra xem có trường nào còn lỗi không
-    const hasAnyError = Object.values(currentErrors).some((err) => !!err);
-    if (hasAnyError) {
+    if (Object.values(currentErrors).some((err) => !!err)) {
       return;
     }
 
     setIsLoading(true);
     try {
-      // Giả lập gọi API tạo tài khoản
-      await new Promise((resolve) => setTimeout(resolve, 600));
-      console.log("Registered payload:", formData);
-
-      // Chuyển hướng tới trang đăng nhập
-      router.push("/login");
-    } catch {
-      setServerError("Đã xảy ra lỗi trong quá trình đăng ký. Vui lòng thử lại!");
+      await register({
+        fullName: formData.fullName,
+        username: formData.username,
+        email: formData.email,
+        password: formData.password,
+      });
+      router.push("/dashboard");
+    } catch (err) {
+      setServerError(
+        err instanceof Error
+          ? err.message
+          : "Đã xảy ra lỗi trong quá trình đăng ký. Vui lòng thử lại!"
+      );
     } finally {
       setIsLoading(false);
     }
@@ -198,9 +196,9 @@ export default function Register() {
     <div className="register-wrapper">
       <div className="register-card">
         <header className="register-header">
-          <div className="badge">Welcome to Potatoes Family</div>
+          <div className="badge">Welcome to FEC Family</div>
           <h1>Create FEC Account</h1>
-          <p>Start your journey of connection with the FEC Family</p>
+          <p>Tài khoản tự đăng ký mặc định nhận vai trò GUEST và có thể đăng ký sự kiện, luyện Quiz & AI Tutor ngay!</p>
         </header>
 
         {serverError && <div className="register-alert error">{serverError}</div>}
@@ -213,7 +211,7 @@ export default function Register() {
                 id={fullNameId}
                 name="fullName"
                 type="text"
-                placeholder="John Doe"
+                placeholder="Nguyễn Văn A"
                 value={formData.fullName}
                 onChange={handleChange}
                 onBlur={handleBlur}
@@ -229,7 +227,7 @@ export default function Register() {
                 id={usernameId}
                 name="username"
                 type="text"
-                placeholder="johndoe"
+                placeholder="nguyenvana"
                 value={formData.username}
                 onChange={handleChange}
                 onBlur={handleBlur}
@@ -246,7 +244,7 @@ export default function Register() {
               id={emailId}
               name="email"
               type="email"
-              placeholder="example@fec.com"
+              placeholder="example@fpt.edu.vn"
               value={formData.email}
               onChange={handleChange}
               onBlur={handleBlur}
@@ -295,10 +293,7 @@ export default function Register() {
                     />
                   ))}
                 </div>
-                <span
-                  className="strength-text"
-                  style={{ color: strengthColors[strength] }}
-                >
+                <span className="strength-text" style={{ color: strengthColors[strength] }}>
                   {strengthLabels[strength]}
                 </span>
               </div>
@@ -337,15 +332,13 @@ export default function Register() {
               <a href="#rules">Quy chế thành viên</a>.
             </label>
           </div>
-          {errors.agreeTerms && (
-            <span className="field-hint error">{errors.agreeTerms}</span>
-          )}
+          {errors.agreeTerms && <span className="field-hint error">{errors.agreeTerms}</span>}
 
           <button type="submit" className="btn-submit" disabled={isLoading}>
             {isLoading ? (
               <div className="spinner-wrapper">
                 <span className="spinner" />
-                <span>Creating account...</span>
+                <span>Đang tạo tài khoản...</span>
               </div>
             ) : (
               <div className="btn-submit-content">

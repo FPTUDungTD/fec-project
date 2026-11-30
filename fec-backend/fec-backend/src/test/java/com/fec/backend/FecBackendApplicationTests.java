@@ -1,13 +1,260 @@
 package com.fec.backend;
 
+import com.fasterxml.jackson.databind.JsonNode;
+import com.fasterxml.jackson.databind.ObjectMapper;
+import com.fec.backend.model.Event;
+import com.fec.backend.repository.EventRepository;
 import org.junit.jupiter.api.Test;
+import org.springframework.beans.factory.annotation.Autowired;
+import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
+import org.springframework.http.MediaType;
+import org.springframework.test.web.servlet.MockMvc;
+import org.springframework.test.web.servlet.MvcResult;
+
+import java.time.LocalDate;
+import java.util.Map;
+
+import static org.assertj.core.api.Assertions.assertThat;
+import static org.springframework.test.web.servlet.request.MockMvcRequestBuilders.*;
+import static org.springframework.test.web.servlet.result.MockMvcResultMatchers.*;
 
 @SpringBootTest
+@AutoConfigureMockMvc
 class FecBackendApplicationTests {
 
-	@Test
-	void contextLoads() {
-	}
+    @Autowired
+    private MockMvc mockMvc;
 
+    @Autowired
+    private ObjectMapper objectMapper;
+
+    @Autowired
+    private EventRepository eventRepository;
+
+    private String loginAs(String email, String password) throws Exception {
+        MvcResult res = mockMvc.perform(post("/api/auth/login")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("email", email, "password", password))))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode json = objectMapper.readTree(res.getResponse().getContentAsString());
+        return json.get("accessToken").asText();
+    }
+
+    @Test
+    void fullEndToEndWorkflowItems10To19() throws Exception {
+        // 1. Auth: Self-registration defaults to GUEST role + JWT Access & Refresh Token
+        MvcResult regRes = mockMvc.perform(post("/api/auth/register")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "fullName", "Test Student",
+                                "username", "teststudent99",
+                                "email", "student99@fpt.edu.vn",
+                                "password", "Student@123"
+                        ))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.user.role").value("GUEST"))
+                .andExpect(jsonPath("$.accessToken").isNotEmpty())
+                .andExpect(jsonPath("$.refreshToken").isNotEmpty())
+                .andReturn();
+
+        JsonNode regJson = objectMapper.readTree(regRes.getResponse().getContentAsString());
+        String guestToken = regJson.get("accessToken").asText();
+        String refreshToken = regJson.get("refreshToken").asText();
+
+        // Refresh Token works
+        mockMvc.perform(post("/api/auth/refresh")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("refreshToken", refreshToken))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.accessToken").isNotEmpty());
+
+        // RBAC: Guest cannot access /api/admin/overview
+        mockMvc.perform(get("/api/admin/overview")
+                        .header("Authorization", "Bearer " + guestToken))
+                .andExpect(status().isForbidden());
+
+        // Admin login works
+        String adminToken = loginAs("admin@fec.fpt.edu.vn", "Admin@123");
+
+        // 2. Recruitment Toggle OFF blocks /api/applications, ON allows submission
+        mockMvc.perform(put("/api/admin/settings/recruitment")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("recruitmentOpen", false))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recruitmentOpen").value(false));
+
+        mockMvc.perform(post("/api/applications")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "fullName", "Applicant Closed",
+                                "studentId", "HE199999",
+                                "email", "closed@fpt.edu.vn",
+                                "phone", "0900111222",
+                                "department", "academic",
+                                "introduction", "Want to join"
+                        ))))
+                .andExpect(status().isForbidden());
+
+        // Turn recruitment back ON and submit application
+        mockMvc.perform(put("/api/admin/settings/recruitment")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("recruitmentOpen", true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.recruitmentOpen").value(true));
+
+        MvcResult appRes = mockMvc.perform(post("/api/applications")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "fullName", "Nguyen Thi Linh",
+                                "studentId", "HE195555",
+                                "email", "linhnt.he195555@fpt.edu.vn",
+                                "phone", "0911222333",
+                                "major", "se",
+                                "department", "academic",
+                                "englishLevel", "advanced",
+                                "cvUrl", "https://drive.google.com/cv-linh",
+                                "introduction", "I love teaching English speaking!"
+                        ))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.status").value("PENDING"))
+                .andReturn();
+        long appId = objectMapper.readTree(appRes.getResponse().getContentAsString()).get("id").asLong();
+
+        // 3. Approve Application -> auto-creates MEMBER account + dispatches email
+        mockMvc.perform(post("/api/admin/applications/" + appId + "/approve")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.user.role").value("MEMBER"))
+                .andExpect(jsonPath("$.newlyCreatedAccount").value(true))
+                .andExpect(jsonPath("$.temporaryPassword").isNotEmpty());
+
+        // 4. Event Registration with capacity = 1 (prevents overbooking) + UUID v4 ticket
+        Event limitedEvent = eventRepository.save(Event.builder()
+                .title("Exclusive 1-Seat VIP Speaking Clinic")
+                .category("Workshop")
+                .description("Test capacity lock")
+                .eventDate(LocalDate.of(2026, 12, 29))
+                .timeRange("14:00 - 16:00")
+                .location("Alpha 201")
+                .maxCapacity(1)
+                .registeredCount(0)
+                .status("UPCOMING")
+                .build());
+
+        MvcResult ticketRes = mockMvc.perform(post("/api/events/" + limitedEvent.getId() + "/register")
+                        .header("Authorization", "Bearer " + guestToken))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.ticketCode").isNotEmpty())
+                .andExpect(jsonPath("$.status").value("REGISTERED"))
+                .andReturn();
+        String ticketCode = objectMapper.readTree(ticketRes.getResponse().getContentAsString()).get("ticketCode").asText();
+
+        // Second user attempting to register when maxCapacity == 1 gets 409 Conflict (no overbooking!)
+        String memberToken = loginAs("member@fec.fpt.edu.vn", "Member@123");
+        mockMvc.perform(post("/api/events/" + limitedEvent.getId() + "/register")
+                        .header("Authorization", "Bearer " + memberToken))
+                .andExpect(status().isConflict());
+
+        // 5. Idempotent QR Check-in (1st -> CHECKED_IN, 2nd -> ALREADY_CHECKED_IN)
+        mockMvc.perform(post("/api/checkin")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("ticketCode", ticketCode))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("CHECKED_IN"))
+                .andExpect(jsonPath("$.alreadyCheckedIn").value(false));
+
+        mockMvc.perform(post("/api/checkin")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("ticketCode", ticketCode))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.status").value("ALREADY_CHECKED_IN"))
+                .andExpect(jsonPath("$.alreadyCheckedIn").value(true));
+
+        // 6. Async Batch Certificate Generation + Public /verify/{code} + PDF Download
+        MvcResult jobRes = mockMvc.perform(post("/api/admin/events/" + limitedEvent.getId() + "/certificates/generate")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isAccepted())
+                .andReturn();
+        String jobId = objectMapper.readTree(jobRes.getResponse().getContentAsString()).get("jobId").asText();
+
+        // Wait briefly for async executor to finish generating 1 PDF
+        for (int i = 0; i < 20; i++) {
+            MvcResult poll = mockMvc.perform(get("/api/admin/certificate-jobs/" + jobId)
+                            .header("Authorization", "Bearer " + adminToken))
+                    .andExpect(status().isOk())
+                    .andReturn();
+            String status = objectMapper.readTree(poll.getResponse().getContentAsString()).get("status").asText();
+            if ("COMPLETED".equals(status)) break;
+            Thread.sleep(150);
+        }
+
+        MvcResult certsRes = mockMvc.perform(get("/api/admin/events/" + limitedEvent.getId() + "/certificates")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode certs = objectMapper.readTree(certsRes.getResponse().getContentAsString());
+        assertThat(certs.size()).isEqualTo(1);
+        String verifyCode = certs.get(0).get("verifyCode").asText();
+
+        // Public verify endpoint works without auth
+        mockMvc.perform(get("/api/public/verify/" + verifyCode))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valid").value(true))
+                .andExpect(jsonPath("$.verifyCode").value(verifyCode));
+
+        // PDF download returns valid PDF bytes
+        mockMvc.perform(get("/api/certificates/" + verifyCode + "/pdf"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF));
+
+        // 7. Quiz Auto-Grading + Knowledge Gap Deep-Links
+        MvcResult quizzesRes = mockMvc.perform(get("/api/quizzes"))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode quizzes = objectMapper.readTree(quizzesRes.getResponse().getContentAsString());
+        assertThat(quizzes.size()).isGreaterThanOrEqualTo(2);
+        long quizId = quizzes.get(0).get("id").asLong();
+
+        mockMvc.perform(post("/api/quizzes/" + quizId + "/submit")
+                        .header("Authorization", "Bearer " + guestToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "answers", Map.of(),
+                                "timeSpentSeconds", 120
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.deepLinks").isArray());
+
+        // 8. AI Tutor Chat, Writing Review & Progress Dashboard
+        mockMvc.perform(post("/api/ai/chat")
+                        .header("Authorization", "Bearer " + guestToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("message", "Phân biệt Past Simple và Present Perfect giúp mình với?"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.reply").isNotEmpty())
+                .andExpect(jsonPath("$.deepLinks").isArray());
+
+        mockMvc.perform(post("/api/ai/review-writing")
+                        .header("Authorization", "Bearer " + guestToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "prompt", "Why join FEC?",
+                                "essay", "Yesterday i go to FEC and we discuss about very important topics."
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.issues").isNotEmpty())
+                .andExpect(jsonPath("$.deepLinks").isNotEmpty());
+
+        mockMvc.perform(get("/api/dashboard/progress")
+                        .header("Authorization", "Bearer " + guestToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.totalQuizzesTaken").value(1))
+                .andExpect(jsonPath("$.recommendedDeepLinks").isArray());
+    }
 }
