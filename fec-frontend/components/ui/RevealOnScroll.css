@@ -1,0 +1,46 @@
+/* =========================================================
+   Scroll-Triggered Staggered Reveal Animations
+   ========================================================= */
+
+.fec-reveal {
+  opacity: 0;
+  will-change: opacity, transform;
+  transition-property: opacity, transform;
+  transition-duration: var(--fec-reveal-duration, 460ms);
+  transition-timing-function: cubic-bezier(0.16, 1, 0.3, 1);
+  transition-delay: var(--fec-reveal-delay, 0ms);
+}
+
+.fec-reveal--up {
+  transform: translateY(16px);
+}
+
+.fec-reveal--down {
+  transform: translateY(-16px);
+}
+
+.fec-reveal--left {
+  transform: translateX(20px);
+}
+
+.fec-reveal--right {
+  transform: translateX(-20px);
+}
+
+.fec-reveal--zoom {
+  transform: scale(0.98) translateY(10px);
+}
+
+.fec-reveal.is-visible {
+  opacity: 1;
+  transform: none;
+  will-change: auto;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .fec-reveal {
+    opacity: 1 !important;
+    transform: none !important;
+    transition: none !important;
+  }
+}

@@ -86,7 +86,12 @@
 }
 
 /* Từng thẻ Flex */
+.stat-reveal-cell {
+  height: 100%;
+}
+
 .stat-card {
+  height: 100%;
   background: #ffffff;
   border: 1px solid rgba(221, 43, 43, 0.15);
   border-radius: 1.25rem;

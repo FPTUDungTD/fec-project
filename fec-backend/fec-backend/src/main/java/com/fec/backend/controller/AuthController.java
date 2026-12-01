@@ -5,9 +5,11 @@ import com.fec.backend.model.User;
 import com.fec.backend.service.AuthService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.http.HttpStatus;
+import org.springframework.http.MediaType;
 import org.springframework.http.ResponseEntity;
 import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
+import org.springframework.web.multipart.MultipartFile;
 
 import java.util.Map;
 
@@ -59,6 +61,34 @@ public class AuthController {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Chưa đăng nhập.");
         }
         return ResponseEntity.ok(authService.toUserDto(user));
+    }
+
+    @PutMapping("/profile")
+    public ResponseEntity<Map<String, Object>> updateProfile(
+            @AuthenticationPrincipal User user,
+            @RequestBody Map<String, String> req
+    ) {
+        return ResponseEntity.ok(authService.updateProfile(
+                user,
+                req.get("fullName"),
+                req.get("username"),
+                req.get("studentId"),
+                req.get("phone"),
+                req.get("department")
+        ));
+    }
+
+    @PostMapping(value = "/avatar", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Map<String, Object>> uploadAvatar(
+            @AuthenticationPrincipal User user,
+            @RequestParam("file") MultipartFile file
+    ) {
+        return ResponseEntity.ok(authService.uploadAvatar(user, file));
+    }
+
+    @DeleteMapping("/avatar")
+    public ResponseEntity<Map<String, Object>> deleteAvatar(@AuthenticationPrincipal User user) {
+        return ResponseEntity.ok(authService.deleteAvatar(user));
     }
 
     @PostMapping("/activate")

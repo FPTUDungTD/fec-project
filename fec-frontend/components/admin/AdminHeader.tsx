@@ -4,11 +4,14 @@ import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { resolveMediaUrl } from "@/lib/api";
 import { ArrowLeft, LogOut, ShieldCheck } from "lucide-react";
 
 export default function AdminHeader() {
   const { user, recruitment, logout } = useAuth();
   const router = useRouter();
+  const avatarSrc = resolveMediaUrl(user?.avatarUrl);
+  const userInitial = ((user?.fullName || user?.username || "A").trim()[0] || "A").toUpperCase();
 
   const handleLogout = async () => {
     await logout();
@@ -65,6 +68,56 @@ export default function AdminHeader() {
         </div>
 
         <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
+          {user && (
+            <Link
+              href="/dashboard"
+              title="Hồ sơ cá nhân & Avatar"
+              style={{
+                display: "inline-flex",
+                alignItems: "center",
+                gap: "0.45rem",
+                padding: "0.3rem 0.75rem 0.3rem 0.35rem",
+                borderRadius: "9999px",
+                background: "rgba(255,255,255,0.18)",
+                color: "#ffffff",
+                fontSize: "0.82rem",
+                fontWeight: 700,
+              }}
+            >
+              {avatarSrc ? (
+                <img
+                  src={avatarSrc}
+                  alt={user.fullName || user.username}
+                  style={{
+                    width: 26,
+                    height: 26,
+                    borderRadius: "50%",
+                    objectFit: "cover",
+                    border: "1.5px solid rgba(255,255,255,0.7)",
+                  }}
+                />
+              ) : (
+                <span
+                  style={{
+                    width: 26,
+                    height: 26,
+                    borderRadius: "50%",
+                    background: "#ffffff",
+                    color: "rgb(185, 28, 28)",
+                    fontSize: "0.75rem",
+                    fontWeight: 800,
+                    display: "inline-flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  {userInitial}
+                </span>
+              )}
+              <span>Hồ sơ</span>
+            </Link>
+          )}
+
           <Link
             href="/"
             style={{

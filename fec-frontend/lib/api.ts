@@ -3,6 +3,14 @@ export const API_BASE =
 
 export const BACKEND_ORIGIN = API_BASE.replace(/\/api\/?$/, "");
 
+export function resolveMediaUrl(url?: string | null): string | null {
+  if (!url) return null;
+  if (url.startsWith("http://") || url.startsWith("https://") || url.startsWith("data:")) {
+    return url;
+  }
+  return `${BACKEND_ORIGIN}${url.startsWith("/") ? url : `/${url}`}`;
+}
+
 export interface AuthUser {
   userId: number;
   fullName: string;
@@ -11,6 +19,7 @@ export interface AuthUser {
   studentId?: string | null;
   phone?: string | null;
   department?: string | null;
+  avatarUrl?: string | null;
   role: "ADMIN" | "ORGANIZER" | "MEMBER" | "GUEST" | "PENDING" | string;
   state: boolean;
   createdAt?: string;

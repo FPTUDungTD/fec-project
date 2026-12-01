@@ -5,10 +5,12 @@ import com.fec.backend.model.ClubApplication;
 import com.fec.backend.model.EmailDispatchLog;
 import com.fec.backend.model.User;
 import com.fec.backend.repository.*;
+import com.fec.backend.service.AuthService;
 import com.fec.backend.service.RecruitmentService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.core.io.Resource;
 import org.springframework.core.io.UrlResource;
+import org.springframework.http.CacheControl;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -17,10 +19,12 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.TimeUnit;
 
 @RestController
 @RequestMapping("/api")
@@ -28,6 +32,7 @@ import java.util.Map;
 public class RecruitmentController {
 
     private final RecruitmentService recruitmentService;
+    private final AuthService authService;
     private final UserRepository userRepository;
     private final ClubApplicationRepository applicationRepository;
     private final EventRepository eventRepository;
@@ -84,6 +89,18 @@ public class RecruitmentController {
         Resource resource = new UrlResource(path.toUri());
         return ResponseEntity.ok()
                 .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + fileName + "\"")
+                .body(resource);
+    }
+
+    @GetMapping("/public/avatars/{fileName}")
+    public ResponseEntity<Resource> serveAvatar(@PathVariable String fileName) throws Exception {
+        Path path = authService.resolveAvatarFile(fileName);
+        Resource resource = new UrlResource(path.toUri());
+        String detected = Files.probeContentType(path);
+        MediaType mediaType = detected != null ? MediaType.parseMediaType(detected) : MediaType.IMAGE_JPEG;
+        return ResponseEntity.ok()
+                .contentType(mediaType)
+                .cacheControl(CacheControl.maxAge(1, TimeUnit.DAYS).cachePublic())
                 .body(resource);
     }
 

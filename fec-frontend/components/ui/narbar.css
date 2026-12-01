@@ -140,9 +140,9 @@
 }
 
 .Button-apply {
-  background-color: #059669;
+  background-color: #f40606;
   color: #ffffff;
-  border: 1px solid #059669;
+  border: 1px solid #f40606;
   text-decoration: none;
   padding: 0.5rem 1.1rem;
   font-size: 0.875rem;
@@ -153,7 +153,10 @@
 }
 
 .Button-apply:hover {
-  background-color: #047857;
+  background-color: #ffffff;
+  color: #f40606;
+  border-color: #f40606;
+  box-shadow: 0 2px 8px rgba(244, 6, 6, 0.3);
 }
 
 .Button-apply-disabled {
@@ -327,10 +330,16 @@
   display: inline-flex;
   align-items: center;
   gap: 0.45rem;
-  padding: 0.35rem 0.7rem;
+  padding: 0.28rem 0.65rem 0.28rem 0.32rem;
   background-color: #f9fafb;
   border: 1px solid #e5e7eb;
   border-radius: 9999px;
+  transition: all 0.2s ease;
+}
+
+.Header-user-pill:hover {
+  background-color: #fef2f2;
+  border-color: #fecaca;
 }
 
 .Header-user-name {

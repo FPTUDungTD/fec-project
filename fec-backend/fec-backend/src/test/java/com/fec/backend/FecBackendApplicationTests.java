@@ -9,6 +9,7 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
 import org.springframework.boot.test.context.SpringBootTest;
 import org.springframework.http.MediaType;
+import org.springframework.mock.web.MockMultipartFile;
 import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
@@ -256,5 +257,66 @@ class FecBackendApplicationTests {
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.totalQuizzesTaken").value(1))
                 .andExpect(jsonPath("$.recommendedDeepLinks").isArray());
+
+        // 9. Update Profile + Upload/Serve/Delete Avatar
+        mockMvc.perform(put("/api/auth/profile")
+                        .header("Authorization", "Bearer " + guestToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "fullName", "Test Student Updated",
+                                "username", "teststudent99_new",
+                                "studentId", "HE199900",
+                                "phone", "0988777666",
+                                "department", "ACADEMIC"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.fullName").value("Test Student Updated"))
+                .andExpect(jsonPath("$.username").value("teststudent99_new"))
+                .andExpect(jsonPath("$.studentId").value("HE199900"))
+                .andExpect(jsonPath("$.department").value("ACADEMIC"));
+
+        MockMultipartFile avatarFile = new MockMultipartFile(
+                "file",
+                "avatar.png",
+                "image/png",
+                new byte[]{(byte) 0x89, 0x50, 0x4E, 0x47, 0x0D, 0x0A, 0x1A, 0x0A}
+        );
+        MvcResult avatarRes = mockMvc.perform(multipart("/api/auth/avatar")
+                        .file(avatarFile)
+                        .header("Authorization", "Bearer " + guestToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.avatarUrl").isNotEmpty())
+                .andReturn();
+        String avatarUrl = objectMapper.readTree(avatarRes.getResponse().getContentAsString()).get("avatarUrl").asText();
+
+        mockMvc.perform(get(avatarUrl))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(delete("/api/auth/avatar")
+                        .header("Authorization", "Bearer " + guestToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.avatarUrl").doesNotExist());
+
+        // 10. Create & Delete Learning Material as Admin
+        MvcResult createdMatRes = mockMvc.perform(post("/api/admin/materials")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "title", "Temp Material To Delete",
+                                "category", "grammar",
+                                "department", "ACADEMIC",
+                                "format", "PDF",
+                                "level", "Cơ bản"
+                        ))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long createdMatId = objectMapper.readTree(createdMatRes.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(delete("/api/admin/materials/" + createdMatId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+
+        mockMvc.perform(get("/api/materials/" + createdMatId))
+                .andExpect(status().isNotFound());
     }
 }

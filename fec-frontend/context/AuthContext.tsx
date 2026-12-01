@@ -29,6 +29,7 @@ interface AuthContextType {
     password: string;
   }) => Promise<AuthUser>;
   logout: () => Promise<void>;
+  updateUser: (updated: AuthUser) => void;
   refreshUser: () => Promise<void>;
   refreshRecruitment: () => Promise<void>;
 }
@@ -123,6 +124,13 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   };
 
+  const updateUser = useCallback((updated: AuthUser) => {
+    setUser(updated);
+    if (typeof window !== "undefined") {
+      localStorage.setItem("fec_user", JSON.stringify(updated));
+    }
+  }, []);
+
   return (
     <AuthContext.Provider
       value={{
@@ -132,6 +140,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         login,
         register,
         logout,
+        updateUser,
         refreshUser,
         refreshRecruitment,
       }}

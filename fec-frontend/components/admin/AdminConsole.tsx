@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useAuth } from "@/context/AuthContext";
-import { apiFetch, AuthUser, BACKEND_ORIGIN } from "@/lib/api";
+import { apiFetch, AuthUser, BACKEND_ORIGIN, resolveMediaUrl } from "@/lib/api";
 import QrScannerPanel from "./QrScannerPanel";
 import {
   Users,
@@ -346,10 +346,34 @@ export default function AdminConsole() {
         body: JSON.stringify(newMat),
       });
       setShowMatForm(false);
+      setNewMat({
+        title: "",
+        description: "",
+        category: "grammar",
+        department: "ACADEMIC",
+        format: "PDF",
+        level: "Trung cấp",
+        fileSize: "2.0 MB",
+        topicKey: "tenses",
+        tags: "Grammar, FEC",
+        contentMarkdown: "",
+      });
       setBanner({ type: "success", text: "Đã thêm tài liệu training mới vào kho học liệu!" });
       await loadAll();
     } catch (err) {
       setBanner({ type: "error", text: err instanceof Error ? err.message : "Lỗi thêm tài liệu." });
+    }
+  };
+
+  const handleDeleteMaterial = async (id: number, title: string) => {
+    if (!confirm(`Xác nhận xóa tài liệu "${title}"?`)) return;
+    setBanner(null);
+    try {
+      await apiFetch(`/admin/materials/${id}`, { method: "DELETE" });
+      setBanner({ type: "success", text: `Đã xóa tài liệu "${title}" khỏi kho học liệu.` });
+      await loadAll();
+    } catch (err) {
+      setBanner({ type: "error", text: err instanceof Error ? err.message : "Lỗi xóa tài liệu." });
     }
   };
 
@@ -666,9 +690,51 @@ export default function AdminConsole() {
                   </tr>
                 </thead>
                 <tbody>
-                  {users.map((u) => (
+                  {users.map((u) => {
+                    const uAvatar = resolveMediaUrl(u.avatarUrl);
+                    const uInitial = ((u.fullName || u.username || "U").trim()[0] || "U").toUpperCase();
+                    return (
                     <tr key={u.userId}>
-                      <td style={{ fontWeight: 800 }}>{u.fullName || u.username}</td>
+                      <td>
+                        <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+                          {uAvatar ? (
+                            <img
+                              src={uAvatar}
+                              alt={u.fullName || u.username}
+                              style={{
+                                width: 32,
+                                height: 32,
+                                borderRadius: "50%",
+                                objectFit: "cover",
+                                border: "1px solid #e5e7eb",
+                                flexShrink: 0,
+                              }}
+                            />
+                          ) : (
+                            <span
+                              style={{
+                                width: 32,
+                                height: 32,
+                                borderRadius: "50%",
+                                background: "#fee2e2",
+                                color: "#b91c1c",
+                                fontSize: "0.78rem",
+                                fontWeight: 800,
+                                display: "inline-flex",
+                                alignItems: "center",
+                                justifyContent: "center",
+                                flexShrink: 0,
+                              }}
+                            >
+                              {uInitial}
+                            </span>
+                          )}
+                          <div>
+                            <div style={{ fontWeight: 800 }}>{u.fullName || u.username}</div>
+                            <div style={{ fontSize: "0.75rem", color: "#6b7280" }}>@{u.username}</div>
+                          </div>
+                        </div>
+                      </td>
                       <td>
                         <div>{u.email}</div>
                         <div style={{ fontSize: "0.78rem", color: "#6b7280" }}>{u.studentId || "—"}</div>
@@ -705,7 +771,8 @@ export default function AdminConsole() {
                         </button>
                       </td>
                     </tr>
-                  ))}
+                    );
+                  })}
                 </tbody>
               </table>
             </div>
@@ -1026,6 +1093,7 @@ export default function AdminConsole() {
                     <th>Danh mục</th>
                     <th>AI Topic Key</th>
                     <th>Lượt tải</th>
+                    <th>Thao tác</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1042,6 +1110,18 @@ export default function AdminConsole() {
                       <td>{m.category}</td>
                       <td style={{ fontFamily: "monospace", fontSize: "0.82rem" }}>{m.topicKey || "—"}</td>
                       <td>{m.downloads}</td>
+                      <td>
+                        <button
+                          type="button"
+                          className="fec-btn-secondary"
+                          style={{ padding: "0.4rem 0.65rem", color: "#b91c1c", borderColor: "#fecaca" }}
+                          onClick={() => handleDeleteMaterial(m.id, m.title)}
+                          title="Xóa tài liệu"
+                        >
+                          <Trash2 size={14} />
+                          <span>Xóa</span>
+                        </button>
+                      </td>
                     </tr>
                   ))}
                 </tbody>

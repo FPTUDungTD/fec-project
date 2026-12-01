@@ -3,6 +3,7 @@
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
+import { useAuth } from "@/context/AuthContext";
 import { apiFetch } from "@/lib/api";
 import {
   Search,
@@ -16,6 +17,7 @@ import {
   FolderOpen,
   ArrowUpRight,
   Building2,
+  Trash2,
 } from "lucide-react";
 import "./material.css";
 import "./fec-modules.css";
@@ -50,7 +52,10 @@ export default function Material() {
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [materials, setMaterials] = useState<MaterialItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
+  const [actionMsg, setActionMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const { t } = useLanguage();
+  const { user } = useAuth();
+  const isAdmin = user?.role === "ADMIN";
 
   const loadMaterials = useCallback(async () => {
     try {
@@ -96,6 +101,21 @@ export default function Material() {
       URL.revokeObjectURL(url);
     } catch {
       // ignore
+    }
+  };
+
+  const handleDelete = async (item: MaterialItem) => {
+    if (!confirm(`Xác nhận xóa tài liệu "${item.title}"?`)) return;
+    setActionMsg(null);
+    try {
+      await apiFetch(`/admin/materials/${item.id}`, { method: "DELETE" });
+      setMaterials((prev) => prev.filter((m) => m.id !== item.id));
+      setActionMsg({ type: "success", text: `Đã xóa tài liệu "${item.title}".` });
+    } catch (err) {
+      setActionMsg({
+        type: "error",
+        text: err instanceof Error ? err.message : "Không thể xóa tài liệu.",
+      });
     }
   };
 
@@ -181,6 +201,11 @@ export default function Material() {
       </div>
 
       <div className="material-container">
+        {actionMsg && (
+          <div className={`fec-alert ${actionMsg.type}`} style={{ marginBottom: "1rem" }}>
+            {actionMsg.text}
+          </div>
+        )}
         {loading ? (
           <div className="fec-card" style={{ textAlign: "center", padding: "3rem" }}>
             Đang tải kho học liệu & training nội bộ...
@@ -254,6 +279,23 @@ export default function Material() {
                   >
                     <Download size={15} strokeWidth={2.2} />
                   </button>
+                  {isAdmin && (
+                    <button
+                      type="button"
+                      className="btn-download"
+                      style={{
+                        width: "auto",
+                        padding: "0.65rem 0.85rem",
+                        color: "#b91c1c",
+                        borderColor: "#fecaca",
+                        background: "#fef2f2",
+                      }}
+                      onClick={() => handleDelete(item)}
+                      title="Xóa tài liệu"
+                    >
+                      <Trash2 size={15} strokeWidth={2.2} />
+                    </button>
+                  )}
                 </div>
               </article>
             ))}

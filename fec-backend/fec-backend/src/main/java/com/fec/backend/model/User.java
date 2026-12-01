@@ -37,6 +37,9 @@ public class User {
     @Column(name = "department", length = 50)
     private String department;
 
+    @Column(name = "avatar_url", length = 500)
+    private String avatarUrl;
+
     // Roles: ADMIN, ORGANIZER, MEMBER, GUEST, PENDING
     @Column(name = "role", nullable = false, length = 50)
     private String role;

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
 import { AuthProvider } from "@/context/AuthContext";
+import PageEntrance from "@/components/ui/PageEntrance";
 
 export const metadata: Metadata = {
   title: "FEC - FPTU English Club",
@@ -21,7 +22,9 @@ export default function RootLayout({
     <html lang="vi" suppressHydrationWarning>
       <body suppressHydrationWarning>
         <LanguageProvider>
-          <AuthProvider>{children}</AuthProvider>
+          <AuthProvider>
+            <PageEntrance>{children}</PageEntrance>
+          </AuthProvider>
         </LanguageProvider>
       </body>
     </html>

@@ -1,0 +1,403 @@
+/* =========================================================
+   FEC Architectural Shutter Entrance & Editorial Transitions
+   ========================================================= */
+
+/* --- 1. Fullscreen Architectural Shutter Overlay --- */
+.fec-intro-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 9999;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  cursor: pointer;
+  user-select: none;
+}
+
+.fec-intro-overlay.is-exiting {
+  pointer-events: none;
+}
+
+/* 5-Column Architectural Vertical Shutters */
+.fec-shutter-grid {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  grid-template-columns: repeat(5, 1fr);
+}
+
+.fec-shutter-col {
+  position: relative;
+  height: 100%;
+  background-color: #0e0e11;
+  border-right: 1px solid rgba(255, 255, 255, 0.055);
+  transform: translate3d(0, 0, 0);
+  will-change: transform;
+  transition: transform 0.68s cubic-bezier(0.83, 0, 0.17, 1);
+}
+
+.fec-shutter-col:last-child {
+  border-right: none;
+}
+
+/* Subtle crimson architectural blade on the trailing edge of each shutter */
+.fec-shutter-col::after {
+  content: "";
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 2px;
+  background-color: #dd2b2b;
+  opacity: 0;
+  transition: opacity 0.18s ease;
+}
+
+.fec-intro-overlay.is-exiting .fec-shutter-col::after {
+  opacity: 0.9;
+}
+
+/* Asymmetric editorial wave from center-out / left-to-right sweep */
+.fec-shutter-col--0 {
+  transition-delay: 0.14s;
+}
+.fec-shutter-col--1 {
+  transition-delay: 0.08s;
+}
+.fec-shutter-col--2 {
+  transition-delay: 0.03s;
+}
+.fec-shutter-col--3 {
+  transition-delay: 0.1s;
+}
+.fec-shutter-col--4 {
+  transition-delay: 0.17s;
+}
+
+.fec-intro-overlay.is-exiting .fec-shutter-col {
+  transform: translate3d(0, -104%, 0);
+}
+
+/* --- Corner Editorial Metadata --- */
+.fec-intro-chrome {
+  position: absolute;
+  inset: 0;
+  z-index: 3;
+  pointer-events: none;
+  transition: opacity 0.26s ease-out;
+}
+
+.fec-intro-overlay.is-exiting .fec-intro-chrome {
+  opacity: 0;
+}
+
+.fec-intro-corner {
+  position: absolute;
+  display: inline-flex;
+  align-items: center;
+  gap: 0.5rem;
+  font-size: 0.7rem;
+  font-weight: 600;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: rgba(255, 255, 255, 0.56);
+  animation: fecCornerFade 0.45s cubic-bezier(0.16, 1, 0.3, 1) 0.08s both;
+}
+
+.fec-intro-corner--tl {
+  top: 2rem;
+  left: 2.25rem;
+}
+
+.fec-intro-corner--tr {
+  top: 2rem;
+  right: 2.25rem;
+}
+
+.fec-intro-corner--bl {
+  bottom: 2rem;
+  left: 2.25rem;
+}
+
+.fec-intro-corner--br {
+  bottom: 1.65rem;
+  right: 2.25rem;
+  align-items: baseline;
+  gap: 0.15rem;
+  letter-spacing: 0;
+}
+
+.fec-corner-dot {
+  width: 6px;
+  height: 6px;
+  border-radius: 9999px;
+  background-color: #dd2b2b;
+  display: inline-block;
+}
+
+.fec-corner-sep {
+  color: rgba(221, 43, 43, 0.85);
+}
+
+.fec-counter-num {
+  font-size: clamp(2rem, 4.2vw, 3.25rem);
+  font-weight: 700;
+  line-height: 1;
+  color: #ffffff;
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.04em;
+}
+
+.fec-counter-unit {
+  font-size: 0.9rem;
+  font-weight: 600;
+  color: #dd2b2b;
+}
+
+/* --- Center Sculpted Wordmark (Baseline Mask Reveal) --- */
+.fec-intro-center {
+  position: relative;
+  z-index: 3;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+  padding: 0 1.5rem;
+  pointer-events: none;
+}
+
+.fec-wordmark-row {
+  display: flex;
+  align-items: baseline;
+  gap: clamp(0.12rem, 0.8vw, 0.45rem);
+  line-height: 0.92;
+}
+
+.fec-letter-mask {
+  display: inline-block;
+  overflow: hidden;
+  padding: 0.04em 0.02em;
+}
+
+.fec-letter {
+  display: inline-block;
+  font-size: clamp(4.25rem, 13vw, 8.75rem);
+  font-weight: 900;
+  letter-spacing: -0.04em;
+  color: #ffffff;
+  transform: translate3d(0, 110%, 0);
+  animation: fecLetterReveal 0.62s cubic-bezier(0.76, 0, 0.24, 1) forwards;
+  will-change: transform, opacity;
+}
+
+.fec-letter--0 {
+  animation-delay: 0.04s;
+}
+.fec-letter--1 {
+  animation-delay: 0.11s;
+  color: #dd2b2b;
+}
+.fec-letter--2 {
+  animation-delay: 0.18s;
+}
+
+.fec-intro-overlay.is-exiting .fec-letter {
+  animation: fecLetterExit 0.32s cubic-bezier(0.76, 0, 0.24, 1) forwards;
+}
+
+.fec-intro-overlay.is-exiting .fec-letter--0 {
+  animation-delay: 0s;
+}
+.fec-intro-overlay.is-exiting .fec-letter--1 {
+  animation-delay: 0.03s;
+}
+.fec-intro-overlay.is-exiting .fec-letter--2 {
+  animation-delay: 0.06s;
+}
+
+.fec-subtitle-mask {
+  overflow: hidden;
+  margin-top: 0.85rem;
+}
+
+.fec-subtitle-text {
+  display: inline-block;
+  font-size: clamp(0.76rem, 1.4vw, 0.95rem);
+  font-weight: 600;
+  letter-spacing: 0.34em;
+  padding-left: 0.34em;
+  color: rgba(255, 255, 255, 0.72);
+  transform: translate3d(0, 115%, 0);
+  animation: fecLetterReveal 0.56s cubic-bezier(0.76, 0, 0.24, 1) 0.22s forwards;
+  will-change: transform, opacity;
+}
+
+.fec-intro-overlay.is-exiting .fec-subtitle-text {
+  animation: fecLetterExit 0.26s cubic-bezier(0.76, 0, 0.24, 1) 0.02s forwards;
+}
+
+/* --- Full-width Surgical Crimson Hairline Progress --- */
+.fec-intro-baseline {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: 0;
+  height: 3px;
+  background-color: rgba(255, 255, 255, 0.08);
+  z-index: 4;
+  transition: opacity 0.2s ease;
+}
+
+.fec-intro-overlay.is-exiting .fec-intro-baseline {
+  opacity: 0;
+}
+
+.fec-intro-baseline-fill {
+  width: 100%;
+  height: 100%;
+  background-color: #dd2b2b;
+  transform-origin: left center;
+  will-change: transform;
+}
+
+/* --- 2. Thin Native-style Top Progress Bar on Route Changes --- */
+.fec-route-bar {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  height: 2.5px;
+  z-index: 9998;
+  pointer-events: none;
+  background-color: #dd2b2b;
+  transform-origin: left center;
+  animation: fecRouteBarSweep 0.4s cubic-bezier(0.76, 0, 0.24, 1) forwards;
+}
+
+/* --- 3. Camera-Lens Depth Settle on Page Stage --- */
+.fec-page-stage {
+  width: 100%;
+  min-height: 100vh;
+}
+
+/* Applied transiently while shutters open, then cleared to keep position:sticky intact */
+.fec-page-stage.is-intro-revealing {
+  transform-origin: center top;
+  animation: fecStageLensSettle 0.84s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+.fec-page-stage.is-route-entering {
+  transform-origin: center top;
+  animation: fecRouteContentEnter 0.34s cubic-bezier(0.16, 1, 0.3, 1) both;
+}
+
+/* --- Keyframes --- */
+@keyframes fecLetterReveal {
+  0% {
+    transform: translate3d(0, 110%, 0);
+  }
+  100% {
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes fecLetterExit {
+  0% {
+    transform: translate3d(0, 0, 0);
+    opacity: 1;
+  }
+  100% {
+    transform: translate3d(0, -112%, 0);
+    opacity: 0;
+  }
+}
+
+@keyframes fecCornerFade {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 6px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@keyframes fecStageLensSettle {
+  0% {
+    transform: scale(1.032);
+  }
+  100% {
+    transform: scale(1);
+  }
+}
+
+@keyframes fecRouteBarSweep {
+  0% {
+    opacity: 1;
+    transform: scaleX(0);
+  }
+  70% {
+    opacity: 1;
+    transform: scaleX(1);
+  }
+  100% {
+    opacity: 0;
+    transform: scaleX(1);
+  }
+}
+
+@keyframes fecRouteContentEnter {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 10px, 0) scale(0.996);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0) scale(1);
+  }
+}
+
+/* Responsive adjustments */
+@media (max-width: 640px) {
+  .fec-shutter-grid {
+    grid-template-columns: repeat(3, 1fr);
+  }
+  .fec-shutter-col--3,
+  .fec-shutter-col--4 {
+    display: none;
+  }
+  .fec-intro-corner {
+    font-size: 0.62rem;
+    letter-spacing: 0.12em;
+  }
+  .fec-intro-corner--tl {
+    top: 1.25rem;
+    left: 1.25rem;
+  }
+  .fec-intro-corner--tr {
+    top: 1.25rem;
+    right: 1.25rem;
+  }
+  .fec-intro-corner--bl {
+    bottom: 1.35rem;
+    left: 1.25rem;
+  }
+  .fec-intro-corner--br {
+    bottom: 1.15rem;
+    right: 1.25rem;
+  }
+}
+
+/* Respect accessibility reduced-motion preference */
+@media (prefers-reduced-motion: reduce) {
+  .fec-intro-overlay,
+  .fec-route-bar {
+    display: none !important;
+  }
+  .fec-page-stage.is-intro-revealing,
+  .fec-page-stage.is-route-entering {
+    animation: none !important;
+  }
+}

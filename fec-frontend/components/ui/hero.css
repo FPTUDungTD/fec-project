@@ -33,6 +33,52 @@
   mask-image: linear-gradient(to bottom, rgba(0, 0, 0, 1) 75%, rgba(0, 0, 0, 0) 100%);
 }
 
+/* Hiệu ứng xuất hiện đồng bộ ngay khi màn cửa chớp mở ra */
+.hero-enter {
+  opacity: 0;
+  animation: heroContentRise 0.62s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+}
+
+/* Giữ trạng thái chờ khi màn mở đầu đang chạy, tự khởi chạy khớp nhịp lúc cửa chớp mở */
+.fec-page-stage[data-intro-active="true"] .hero-enter {
+  animation-play-state: paused;
+}
+
+.hero-enter--1 {
+  animation-delay: 0.16s;
+}
+
+.hero-enter--2 {
+  animation-delay: 0.24s;
+}
+
+.hero-enter--3 {
+  animation-delay: 0.32s;
+}
+
+.hero-enter--4 {
+  animation-delay: 0.4s;
+}
+
+@keyframes heroContentRise {
+  0% {
+    opacity: 0;
+    transform: translate3d(0, 18px, 0);
+  }
+  100% {
+    opacity: 1;
+    transform: translate3d(0, 0, 0);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hero-enter {
+    animation: none !important;
+    opacity: 1 !important;
+    transform: none !important;
+  }
+}
+
 /* Khối nội dung Hero */
 .hero-content {
   position: relative;

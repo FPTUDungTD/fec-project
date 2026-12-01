@@ -1,21 +1,25 @@
 "use client";
 
-import React, { useEffect, useState } from "react";
+import React, { useEffect, useRef, useState } from "react";
 import Link from "next/link";
 import QRCode from "qrcode";
 import { useAuth } from "@/context/AuthContext";
-import { apiFetch, BACKEND_ORIGIN, DeepLinkItem } from "@/lib/api";
+import { apiFetch, AuthUser, BACKEND_ORIGIN, DeepLinkItem, resolveMediaUrl } from "@/lib/api";
 import {
   Award,
   BarChart3,
   BookOpen,
   CalendarCheck,
+  Camera,
   Download,
   ExternalLink,
+  Pencil,
   QrCode,
   ArrowRight,
+  Save,
   Sparkles,
   Ticket,
+  Trash2,
   X,
 } from "lucide-react";
 import "./fec-modules.css";
@@ -72,12 +76,117 @@ interface CertificateItem {
 }
 
 export default function DashboardView() {
-  const { user, isLoading } = useAuth();
+  const { user, isLoading, updateUser } = useAuth();
   const [data, setData] = useState<DashboardData | null>(null);
   const [tickets, setTickets] = useState<TicketItem[]>([]);
   const [certs, setCerts] = useState<CertificateItem[]>([]);
   const [activeTicket, setActiveTicket] = useState<TicketItem | null>(null);
   const [qrUrl, setQrUrl] = useState("");
+
+  // Profile & Avatar state
+  const [editingProfile, setEditingProfile] = useState(false);
+  const [profileForm, setProfileForm] = useState({
+    fullName: "",
+    username: "",
+    studentId: "",
+    phone: "",
+    department: "",
+  });
+  const [savingProfile, setSavingProfile] = useState(false);
+  const [uploadingAvatar, setUploadingAvatar] = useState(false);
+  const [profileBanner, setProfileBanner] = useState<{ type: "success" | "error"; text: string } | null>(null);
+  const avatarInputRef = useRef<HTMLInputElement | null>(null);
+
+  useEffect(() => {
+    if (!user) return;
+    setProfileForm({
+      fullName: user.fullName || "",
+      username: user.username || "",
+      studentId: user.studentId || "",
+      phone: user.phone || "",
+      department: user.department || "",
+    });
+  }, [user]);
+
+  const handleSaveProfile = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setProfileBanner(null);
+    setSavingProfile(true);
+    try {
+      const updated = await apiFetch<AuthUser>("/auth/profile", {
+        method: "PUT",
+        body: JSON.stringify(profileForm),
+      });
+      updateUser(updated);
+      setProfileBanner({ type: "success", text: "Đã cập nhật thông tin cá nhân thành công!" });
+      setEditingProfile(false);
+    } catch (err) {
+      setProfileBanner({
+        type: "error",
+        text: err instanceof Error ? err.message : "Không thể cập nhật thông tin cá nhân.",
+      });
+    } finally {
+      setSavingProfile(false);
+    }
+  };
+
+  const handleAvatarChange = async (e: React.ChangeEvent<HTMLInputElement>) => {
+    const file = e.target.files?.[0];
+    if (!file) return;
+    if (file.size > 5 * 1024 * 1024) {
+      setProfileBanner({ type: "error", text: "Ảnh đại diện không được vượt quá 5MB." });
+      e.target.value = "";
+      return;
+    }
+
+    setProfileBanner(null);
+    setUploadingAvatar(true);
+    try {
+      const formData = new FormData();
+      formData.append("file", file);
+      const updated = await apiFetch<AuthUser>("/auth/avatar", {
+        method: "POST",
+        body: formData,
+      });
+      updateUser(updated);
+      setProfileBanner({ type: "success", text: "Đã cập nhật ảnh đại diện mới!" });
+    } catch (err) {
+      setProfileBanner({
+        type: "error",
+        text: err instanceof Error ? err.message : "Không thể tải ảnh đại diện.",
+      });
+    } finally {
+      setUploadingAvatar(false);
+      e.target.value = "";
+    }
+  };
+
+  const handleRemoveAvatar = async () => {
+    if (!confirm("Xóa ảnh đại diện hiện tại?")) return;
+    setProfileBanner(null);
+    setUploadingAvatar(true);
+    try {
+      const updated = await apiFetch<AuthUser>("/auth/avatar", { method: "DELETE" });
+      updateUser(updated);
+      setProfileBanner({ type: "success", text: "Đã xóa ảnh đại diện." });
+    } catch (err) {
+      setProfileBanner({
+        type: "error",
+        text: err instanceof Error ? err.message : "Không thể xóa ảnh đại diện.",
+      });
+    } finally {
+      setUploadingAvatar(false);
+    }
+  };
+
+  const getInitials = (name?: string | null) => {
+    const clean = (name || "U").trim();
+    const parts = clean.split(/\s+/);
+    if (parts.length >= 2) {
+      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
+    }
+    return clean.slice(0, 2).toUpperCase();
+  };
 
   useEffect(() => {
     if (!user) return;
@@ -136,19 +245,309 @@ export default function DashboardView() {
     );
   }
 
+  const resolvedAvatar = resolveMediaUrl(user.avatarUrl);
+
   return (
     <section className="fec-section">
       <div className="fec-container">
-        <div className="fec-page-header" style={{ textAlign: "left", maxWidth: "100%", marginBottom: "1.5rem" }}>
-          <span className="fec-badge">Sổ Điểm & Dashboard Tiến Độ Đa Kỹ Năng</span>
-          <h1 className="fec-title" style={{ fontSize: "2rem" }}>
-            Xin chào, <span className="accent">{user.fullName || user.username}</span>
-          </h1>
-          <p className="fec-subtitle" style={{ margin: 0 }}>
-            Vai trò hiện tại: <strong>{user.role}</strong>
-            {user.department ? ` • Ban ${user.department}` : ""} • Theo dõi toàn diện kết quả luyện tập, vé sự kiện QR và chứng chỉ điện tử.
-          </p>
+        {/* Profile Header Card */}
+        <div
+          className="fec-card"
+          style={{
+            marginBottom: "1.5rem",
+            display: "flex",
+            justifyContent: "space-between",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: "1.25rem",
+          }}
+        >
+          <div style={{ display: "flex", alignItems: "center", gap: "1.15rem", flexWrap: "wrap" }}>
+            <div style={{ position: "relative", width: 78, height: 78, flexShrink: 0 }}>
+              {resolvedAvatar ? (
+                <img
+                  src={resolvedAvatar}
+                  alt={user.fullName || user.username}
+                  style={{
+                    width: 78,
+                    height: 78,
+                    borderRadius: "50%",
+                    objectFit: "cover",
+                    border: "3px solid #fee2e2",
+                    display: "block",
+                  }}
+                />
+              ) : (
+                <div
+                  style={{
+                    width: 78,
+                    height: 78,
+                    borderRadius: "50%",
+                    background: "linear-gradient(135deg, rgb(221, 43, 43), rgb(185, 28, 28))",
+                    color: "#ffffff",
+                    fontWeight: 900,
+                    fontSize: "1.55rem",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                    border: "3px solid #fee2e2",
+                  }}
+                >
+                  {getInitials(user.fullName || user.username)}
+                </div>
+              )}
+              <button
+                type="button"
+                onClick={() => avatarInputRef.current?.click()}
+                disabled={uploadingAvatar}
+                title="Đổi ảnh đại diện"
+                style={{
+                  position: "absolute",
+                  right: -2,
+                  bottom: -2,
+                  width: 28,
+                  height: 28,
+                  borderRadius: "50%",
+                  border: "2px solid #ffffff",
+                  background: "#111827",
+                  color: "#ffffff",
+                  display: "flex",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  cursor: uploadingAvatar ? "wait" : "pointer",
+                  boxShadow: "0 2px 6px rgba(0,0,0,0.2)",
+                }}
+              >
+                <Camera size={13} />
+              </button>
+              <input
+                ref={avatarInputRef}
+                type="file"
+                accept="image/png,image/jpeg,image/webp,image/gif"
+                onChange={handleAvatarChange}
+                style={{ display: "none" }}
+              />
+            </div>
+
+            <div>
+              <span className="fec-badge" style={{ marginBottom: "0.35rem" }}>
+                Hồ Sơ Cá Nhân & Dashboard Tiến Độ
+              </span>
+              <h1 className="fec-title" style={{ fontSize: "1.75rem", marginBottom: "0.25rem", textAlign: "left" }}>
+                Xin chào, <span className="accent">{user.fullName || user.username}</span>
+              </h1>
+              <p className="fec-subtitle" style={{ margin: 0, textAlign: "left", fontSize: "0.9rem" }}>
+                <strong>@{user.username}</strong> • {user.email} • Vai trò: <strong>{user.role}</strong>
+                {user.studentId ? ` • MSSV: ${user.studentId}` : ""}
+                {user.department ? ` • Ban ${user.department}` : ""}
+                {user.phone ? ` • ${user.phone}` : ""}
+              </p>
+            </div>
+          </div>
+
+          <div style={{ display: "flex", gap: "0.55rem", flexWrap: "wrap" }}>
+            <button
+              type="button"
+              className={editingProfile ? "fec-btn-secondary" : "fec-btn-primary"}
+              onClick={() => {
+                setProfileBanner(null);
+                setEditingProfile((prev) => !prev);
+              }}
+            >
+              {editingProfile ? <X size={15} /> : <Pencil size={15} />}
+              <span>{editingProfile ? "Đóng chỉnh sửa" : "Chỉnh sửa hồ sơ"}</span>
+            </button>
+          </div>
         </div>
+
+        {profileBanner && (
+          <div className={`fec-alert ${profileBanner.type}`} style={{ marginBottom: "1.25rem" }}>
+            {profileBanner.text}
+          </div>
+        )}
+
+        {/* Inline Profile & Avatar Editor */}
+        {editingProfile && (
+          <div className="fec-card" style={{ marginBottom: "1.5rem", borderLeft: "4px solid rgb(221, 43, 43)" }}>
+            <h2 style={{ fontSize: "1.12rem", fontWeight: 800, marginBottom: "1rem" }}>
+              Cập Nhật Thông Tin Cá Nhân & Ảnh Đại Diện
+            </h2>
+
+            <div
+              style={{
+                display: "flex",
+                alignItems: "center",
+                gap: "1rem",
+                flexWrap: "wrap",
+                padding: "0.9rem 1rem",
+                background: "#fafafa",
+                border: "1px solid #e5e7eb",
+                borderRadius: "0.75rem",
+                marginBottom: "1.15rem",
+              }}
+            >
+              {resolvedAvatar ? (
+                <img
+                  src={resolvedAvatar}
+                  alt="Avatar preview"
+                  style={{ width: 64, height: 64, borderRadius: "50%", objectFit: "cover", border: "2px solid #e5e7eb" }}
+                />
+              ) : (
+                <div
+                  style={{
+                    width: 64,
+                    height: 64,
+                    borderRadius: "50%",
+                    background: "linear-gradient(135deg, rgb(221, 43, 43), rgb(185, 28, 28))",
+                    color: "#ffffff",
+                    fontWeight: 800,
+                    fontSize: "1.25rem",
+                    display: "flex",
+                    alignItems: "center",
+                    justifyContent: "center",
+                  }}
+                >
+                  {getInitials(user.fullName || user.username)}
+                </div>
+              )}
+              <div style={{ flex: 1, minWidth: 200 }}>
+                <div style={{ fontWeight: 700, fontSize: "0.92rem", marginBottom: "0.2rem" }}>
+                  Ảnh đại diện tài khoản
+                </div>
+                <div style={{ fontSize: "0.8rem", color: "#6b7280" }}>
+                  Hỗ trợ PNG, JPG, WEBP, GIF — dung lượng tối đa 5MB.
+                </div>
+              </div>
+              <div style={{ display: "flex", gap: "0.5rem", flexWrap: "wrap" }}>
+                <button
+                  type="button"
+                  className="fec-btn-primary"
+                  disabled={uploadingAvatar}
+                  onClick={() => avatarInputRef.current?.click()}
+                  style={{ padding: "0.45rem 0.9rem", fontSize: "0.84rem" }}
+                >
+                  <Camera size={15} />
+                  <span>{uploadingAvatar ? "Đang tải..." : "Tải ảnh lên"}</span>
+                </button>
+                {user.avatarUrl && (
+                  <button
+                    type="button"
+                    className="fec-btn-secondary"
+                    disabled={uploadingAvatar}
+                    onClick={handleRemoveAvatar}
+                    style={{ padding: "0.45rem 0.85rem", fontSize: "0.84rem", color: "#b91c1c", borderColor: "#fecaca" }}
+                  >
+                    <Trash2 size={14} />
+                    <span>Xóa ảnh</span>
+                  </button>
+                )}
+              </div>
+            </div>
+
+            <form onSubmit={handleSaveProfile} style={{ display: "grid", gap: "0.95rem" }}>
+              <div className="fec-grid-2">
+                <div>
+                  <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, marginBottom: "0.35rem" }}>
+                    Họ và tên *
+                  </label>
+                  <input
+                    className="fec-input"
+                    required
+                    maxLength={120}
+                    value={profileForm.fullName}
+                    onChange={(e) => setProfileForm({ ...profileForm, fullName: e.target.value })}
+                    placeholder="Nguyễn Văn A"
+                  />
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, marginBottom: "0.35rem" }}>
+                    Username *
+                  </label>
+                  <input
+                    className="fec-input"
+                    required
+                    minLength={3}
+                    maxLength={50}
+                    value={profileForm.username}
+                    onChange={(e) => setProfileForm({ ...profileForm, username: e.target.value })}
+                    placeholder="nguyenvana"
+                  />
+                </div>
+              </div>
+
+              <div className="fec-grid-3">
+                <div>
+                  <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, marginBottom: "0.35rem" }}>
+                    Email (không thể đổi)
+                  </label>
+                  <input
+                    className="fec-input"
+                    value={user.email}
+                    disabled
+                    style={{ background: "#f3f4f6", color: "#6b7280", cursor: "not-allowed" }}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, marginBottom: "0.35rem" }}>
+                    Mã số sinh viên (MSSV)
+                  </label>
+                  <input
+                    className="fec-input"
+                    maxLength={30}
+                    value={profileForm.studentId}
+                    onChange={(e) => setProfileForm({ ...profileForm, studentId: e.target.value })}
+                    placeholder="VD: HE180001"
+                  />
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, marginBottom: "0.35rem" }}>
+                    Số điện thoại
+                  </label>
+                  <input
+                    className="fec-input"
+                    maxLength={30}
+                    value={profileForm.phone}
+                    onChange={(e) => setProfileForm({ ...profileForm, phone: e.target.value })}
+                    placeholder="VD: 0912345678"
+                  />
+                </div>
+              </div>
+
+              <div className="fec-grid-2">
+                <div>
+                  <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, marginBottom: "0.35rem" }}>
+                    Ban sinh hoạt
+                  </label>
+                  <select
+                    className="fec-select"
+                    value={profileForm.department}
+                    onChange={(e) => setProfileForm({ ...profileForm, department: e.target.value })}
+                  >
+                    <option value="">— Chưa chọn ban —</option>
+                    <option value="ACADEMIC">Ban Chuyên môn (ACADEMIC)</option>
+                    <option value="EXTERNAL">Ban Đối ngoại (EXTERNAL)</option>
+                    <option value="CONTENT">Ban Nội dung (CONTENT)</option>
+                    <option value="MEDIA">Ban Truyền thông (MEDIA)</option>
+                    <option value="EXECUTIVE">Ban Chủ nhiệm (EXECUTIVE)</option>
+                  </select>
+                </div>
+                <div style={{ display: "flex", alignItems: "flex-end", justifyContent: "flex-end", gap: "0.55rem" }}>
+                  <button
+                    type="button"
+                    className="fec-btn-secondary"
+                    onClick={() => setEditingProfile(false)}
+                  >
+                    Hủy
+                  </button>
+                  <button type="submit" className="fec-btn-primary" disabled={savingProfile}>
+                    <Save size={15} />
+                    <span>{savingProfile ? "Đang lưu..." : "Lưu thay đổi"}</span>
+                  </button>
+                </div>
+              </div>
+            </form>
+          </div>
+        )}
 
         {/* Summary Stats */}
         <div className="fec-grid-4" style={{ marginBottom: "1.5rem" }}>

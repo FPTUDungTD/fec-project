@@ -218,6 +218,10 @@
   box-shadow: 0 4px 12px rgba(221, 43, 43, 0.25);
 }
 
+.feature-reveal-cell {
+  height: 100%;
+}
+
 .feature-lucide-icon {
   color: rgb(221, 43, 43);
 }

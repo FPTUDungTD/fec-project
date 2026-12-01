@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
+import { resolveMediaUrl } from "@/lib/api";
 import {
   Menu,
   X,
@@ -26,6 +27,8 @@ export default function Narbar() {
 
   const isApplyOpen = recruitment.recruitmentOpen;
   const isStaff = user && (user.role === "ADMIN" || user.role === "ORGANIZER");
+  const avatarSrc = resolveMediaUrl(user?.avatarUrl);
+  const userInitial = ((user?.fullName || user?.username || "U").trim()[0] || "U").toUpperCase();
 
   const handleLogout = async () => {
     await logout();
@@ -72,12 +75,48 @@ export default function Narbar() {
                 </Link>
               )}
 
-              <div className="Header-user-pill">
+              <Link
+                href="/dashboard"
+                className="Header-user-pill"
+                title={locale === "vi" ? "Chỉnh sửa hồ sơ & Avatar" : "Edit profile & avatar"}
+              >
+                {avatarSrc ? (
+                  <img
+                    src={avatarSrc}
+                    alt={user.fullName || user.username}
+                    style={{
+                      width: 24,
+                      height: 24,
+                      borderRadius: "50%",
+                      objectFit: "cover",
+                      border: "1px solid #fecaca",
+                      flexShrink: 0,
+                    }}
+                  />
+                ) : (
+                  <span
+                    style={{
+                      width: 24,
+                      height: 24,
+                      borderRadius: "50%",
+                      background: "rgb(221, 43, 43)",
+                      color: "#ffffff",
+                      fontSize: "0.7rem",
+                      fontWeight: 800,
+                      display: "inline-flex",
+                      alignItems: "center",
+                      justifyContent: "center",
+                      flexShrink: 0,
+                    }}
+                  >
+                    {userInitial}
+                  </span>
+                )}
                 <span className="Header-user-name">{user.fullName || user.username}</span>
                 <span className={`Header-role-tag role-${user.role.toLowerCase()}`}>
                   {user.role}
                 </span>
-              </div>
+              </Link>
 
               <button
                 type="button"

@@ -1,9 +1,11 @@
 package com.fec.backend.service;
 
 import com.fec.backend.exception.ApiException;
+import com.fec.backend.model.Certificate;
 import com.fec.backend.model.Event;
 import com.fec.backend.model.EventTicket;
 import com.fec.backend.model.User;
+import com.fec.backend.repository.CertificateRepository;
 import com.fec.backend.repository.EventRepository;
 import com.fec.backend.repository.EventTicketRepository;
 import lombok.RequiredArgsConstructor;
@@ -20,6 +22,7 @@ public class EventService {
 
     private final EventRepository eventRepository;
     private final EventTicketRepository ticketRepository;
+    private final CertificateRepository certificateRepository;
 
     public List<Map<String, Object>> getAllEvents(User currentUser) {
         List<Event> events = eventRepository.findAllByOrderByEventDateDesc();
@@ -62,7 +65,20 @@ public class EventService {
             throw new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy sự kiện.");
         }
         List<EventTicket> tickets = ticketRepository.findByEventIdOrderByCreatedAtDesc(id);
-        ticketRepository.deleteAll(tickets);
+        if (!tickets.isEmpty()) {
+            List<Certificate> linkedCertificates = new ArrayList<>();
+            for (EventTicket ticket : tickets) {
+                certificateRepository.findByTicketId(ticket.getId()).ifPresent(cert -> {
+                    cert.setTicket(null);
+                    linkedCertificates.add(cert);
+                });
+            }
+            if (!linkedCertificates.isEmpty()) {
+                certificateRepository.saveAllAndFlush(linkedCertificates);
+            }
+            ticketRepository.deleteAll(tickets);
+            ticketRepository.flush();
+        }
         eventRepository.deleteById(id);
     }
 

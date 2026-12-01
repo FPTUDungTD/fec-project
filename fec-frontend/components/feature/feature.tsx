@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { Calendar, BookOpen, MessageSquareQuote, ArrowRight } from "lucide-react";
+import { RevealOnScroll } from "@/components/ui/RevealOnScroll";
 import "./feature.css";
 
 export default function Features() {
@@ -34,23 +35,30 @@ export default function Features() {
 
   return (
     <section className="features-section">
-      <div className="features-header">
+      <RevealOnScroll direction="up" className="features-header">
         <h2 className="features-title">{t.features.title}</h2>
-      </div>
+      </RevealOnScroll>
 
       <div className="features-grid">
         {featuresData.map((item, index) => (
-          <div key={index} className="feature-card">
-            <div className="feature-icon-wrapper">
-              {item.icon}
+          <RevealOnScroll
+            key={index}
+            direction="up"
+            delay={index * 120}
+            className="feature-reveal-cell"
+          >
+            <div className="feature-card">
+              <div className="feature-icon-wrapper">
+                {item.icon}
+              </div>
+              <h3 className="feature-item-title">{item.title}</h3>
+              <p className="feature-item-desc">{item.desc}</p>
+              <Link href={item.link} className="feature-action-btn">
+                <span>{item.actionText}</span>
+                <ArrowRight size={16} strokeWidth={2.2} />
+              </Link>
             </div>
-            <h3 className="feature-item-title">{item.title}</h3>
-            <p className="feature-item-desc">{item.desc}</p>
-            <Link href={item.link} className="feature-action-btn">
-              <span>{item.actionText}</span>
-              <ArrowRight size={16} strokeWidth={2.2} />
-            </Link>
-          </div>
+          </RevealOnScroll>
         ))}
       </div>
     </section>

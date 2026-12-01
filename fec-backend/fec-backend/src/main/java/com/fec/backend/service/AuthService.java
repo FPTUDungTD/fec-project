@@ -6,22 +6,37 @@ import com.fec.backend.repository.UserRepository;
 import com.fec.backend.security.JwtService;
 import com.fec.backend.security.TokenStoreService;
 import lombok.RequiredArgsConstructor;
+import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.HttpStatus;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import org.springframework.web.multipart.MultipartFile;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 
 @Service
 @RequiredArgsConstructor
 public class AuthService {
 
+    private static final long MAX_AVATAR_BYTES = 5L * 1024 * 1024;
+    private static final Set<String> ALLOWED_AVATAR_EXTS = Set.of("png", "jpg", "jpeg", "webp", "gif");
+
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final TokenStoreService tokenStoreService;
+
+    @Value("${fec.storage.dir:storage}")
+    private String storageDir;
 
     @Transactional
     public Map<String, Object> register(String fullName, String username, String email, String password) {
@@ -126,6 +141,159 @@ public class AuthService {
         return res;
     }
 
+    @Transactional
+    public Map<String, Object> updateProfile(
+            User currentUser,
+            String fullName,
+            String username,
+            String studentId,
+            String phone,
+            String department
+    ) {
+        if (currentUser == null) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập để cập nhật hồ sơ.");
+        }
+        User user = userRepository.findById(currentUser.getUserId())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy tài khoản."));
+
+        if (fullName != null) {
+            String cleanName = fullName.trim();
+            if (cleanName.isBlank()) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Họ và tên không được để trống.");
+            }
+            if (cleanName.length() > 120) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Họ và tên tối đa 120 ký tự.");
+            }
+            user.setFullName(cleanName);
+        }
+
+        if (username != null) {
+            String cleanUsername = username.trim();
+            if (cleanUsername.length() < 3 || cleanUsername.length() > 50) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Username phải từ 3 đến 50 ký tự.");
+            }
+            if (!cleanUsername.matches("^[a-zA-Z0-9_]+$")) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Username chỉ gồm chữ cái, số và dấu gạch dưới (_).");
+            }
+            if (!cleanUsername.equalsIgnoreCase(user.getUsername())
+                    && userRepository.existsByUsernameIgnoreCase(cleanUsername)) {
+                throw new ApiException(HttpStatus.CONFLICT, "Username này đã được sử dụng.");
+            }
+            user.setUsername(cleanUsername);
+        }
+
+        if (studentId != null) {
+            String cleanSid = studentId.trim().toUpperCase(Locale.ROOT);
+            user.setStudentId(cleanSid.isEmpty() ? null : cleanSid);
+        }
+
+        if (phone != null) {
+            String cleanPhone = phone.trim();
+            user.setPhone(cleanPhone.isEmpty() ? null : cleanPhone);
+        }
+
+        if (department != null) {
+            String cleanDept = department.trim().toUpperCase(Locale.ROOT);
+            user.setDepartment(cleanDept.isEmpty() ? null : cleanDept);
+        }
+
+        user = userRepository.save(user);
+        return toUserDto(user);
+    }
+
+    @Transactional
+    public Map<String, Object> uploadAvatar(User currentUser, MultipartFile file) {
+        if (currentUser == null) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập để đổi ảnh đại diện.");
+        }
+        if (file == null || file.isEmpty()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Vui lòng chọn một file ảnh hợp lệ.");
+        }
+        if (file.getSize() > MAX_AVATAR_BYTES) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Ảnh đại diện không được vượt quá 5MB.");
+        }
+
+        String originalName = file.getOriginalFilename() != null ? file.getOriginalFilename() : "";
+        String ext = "";
+        int dotIdx = originalName.lastIndexOf('.');
+        if (dotIdx >= 0 && dotIdx < originalName.length() - 1) {
+            ext = originalName.substring(dotIdx + 1).toLowerCase(Locale.ROOT);
+        }
+
+        String contentType = file.getContentType() != null ? file.getContentType().toLowerCase(Locale.ROOT) : "";
+        if (ext.isEmpty()) {
+            if (contentType.contains("png")) ext = "png";
+            else if (contentType.contains("webp")) ext = "webp";
+            else if (contentType.contains("gif")) ext = "gif";
+            else if (contentType.contains("jpeg") || contentType.contains("jpg")) ext = "jpg";
+        }
+        if (!ALLOWED_AVATAR_EXTS.contains(ext) || (!contentType.isEmpty() && !contentType.startsWith("image/"))) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Chỉ hỗ trợ ảnh định dạng PNG, JPG, WEBP hoặc GIF.");
+        }
+
+        User user = userRepository.findById(currentUser.getUserId())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy tài khoản."));
+
+        try {
+            Path avatarDir = Paths.get(storageDir, "avatars").toAbsolutePath().normalize();
+            Files.createDirectories(avatarDir);
+
+            String fileName = "avatar-" + user.getUserId() + "-" + UUID.randomUUID().toString().substring(0, 8) + "." + ext;
+            Path target = avatarDir.resolve(fileName);
+            file.transferTo(target.toFile());
+
+            deleteOldLocalAvatar(user.getAvatarUrl(), avatarDir);
+
+            user.setAvatarUrl("/api/public/avatars/" + fileName);
+            user = userRepository.save(user);
+            return toUserDto(user);
+        } catch (IOException ex) {
+            throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Không thể lưu ảnh đại diện: " + ex.getMessage());
+        }
+    }
+
+    @Transactional
+    public Map<String, Object> deleteAvatar(User currentUser) {
+        if (currentUser == null) {
+            throw new ApiException(HttpStatus.UNAUTHORIZED, "Vui lòng đăng nhập.");
+        }
+        User user = userRepository.findById(currentUser.getUserId())
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy tài khoản."));
+
+        Path avatarDir = Paths.get(storageDir, "avatars").toAbsolutePath().normalize();
+        deleteOldLocalAvatar(user.getAvatarUrl(), avatarDir);
+
+        user.setAvatarUrl(null);
+        user = userRepository.save(user);
+        return toUserDto(user);
+    }
+
+    public Path resolveAvatarFile(String fileName) {
+        if (fileName == null || fileName.contains("..") || fileName.contains("/") || fileName.contains("\\")) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Tên file ảnh không hợp lệ.");
+        }
+        Path path = Paths.get(storageDir, "avatars").toAbsolutePath().normalize().resolve(fileName);
+        if (!Files.exists(path)) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy ảnh đại diện.");
+        }
+        return path;
+    }
+
+    private void deleteOldLocalAvatar(String oldAvatarUrl, Path avatarDir) {
+        if (oldAvatarUrl == null || !oldAvatarUrl.startsWith("/api/public/avatars/")) {
+            return;
+        }
+        String oldFileName = oldAvatarUrl.substring("/api/public/avatars/".length());
+        if (oldFileName.contains("..") || oldFileName.contains("/") || oldFileName.contains("\\")) {
+            return;
+        }
+        try {
+            Files.deleteIfExists(avatarDir.resolve(oldFileName));
+        } catch (IOException ignored) {
+            // ignore cleanup error
+        }
+    }
+
     public Map<String, Object> toUserDto(User user) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("userId", user.getUserId());
@@ -135,6 +303,7 @@ public class AuthService {
         map.put("studentId", user.getStudentId());
         map.put("phone", user.getPhone());
         map.put("department", user.getDepartment());
+        map.put("avatarUrl", user.getAvatarUrl());
         map.put("role", user.getRole());
         map.put("state", user.isState());
         map.put("createdAt", user.getCreatedAt());
