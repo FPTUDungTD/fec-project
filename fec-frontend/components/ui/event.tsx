@@ -2,7 +2,6 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
-import QRCode from "qrcode";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
 import { apiFetch } from "@/lib/api";
@@ -57,7 +56,7 @@ export default function Event() {
   const [registeringId, setRegisteringId] = useState<number | null>(null);
   const [feedback, setFeedback] = useState<{ type: "success" | "error"; text: string } | null>(null);
   const [selectedTicket, setSelectedTicket] = useState<EventTicketDto | null>(null);
-  const [qrDataUrl, setQrDataUrl] = useState<string>("");
+  const [qrState, setQrState] = useState<{ code: string; url: string } | null>(null);
 
   const { t } = useLanguage();
   const { user } = useAuth();
@@ -75,21 +74,44 @@ export default function Event() {
   }, []);
 
   useEffect(() => {
-    loadEvents();
-  }, [loadEvents, user]);
+    let active = true;
+    apiFetch<EventDto[]>("/events")
+      .then((data) => {
+        if (active) setEvents(data);
+      })
+      .catch(() => {
+        // ignore if offline
+      })
+      .finally(() => {
+        if (active) setLoading(false);
+      });
+    return () => {
+      active = false;
+    };
+  }, [user]);
 
   useEffect(() => {
     if (!selectedTicket) {
-      setQrDataUrl("");
       return;
     }
-    QRCode.toDataURL(`FEC-TICKET:${selectedTicket.ticketCode}`, {
-      width: 240,
-      margin: 2,
-      color: { dark: "#111827", light: "#ffffff" },
-    })
-      .then(setQrDataUrl)
-      .catch(() => setQrDataUrl(""));
+    let cancelled = false;
+    import("qrcode")
+      .then(({ default: QRCode }) =>
+        QRCode.toDataURL(`FEC-TICKET:${selectedTicket.ticketCode}`, {
+          width: 240,
+          margin: 2,
+          color: { dark: "#111827", light: "#ffffff" },
+        })
+      )
+      .then((url) => {
+        if (!cancelled) setQrState({ code: selectedTicket.ticketCode, url });
+      })
+      .catch(() => {
+        if (!cancelled) setQrState(null);
+      });
+    return () => {
+      cancelled = true;
+    };
   }, [selectedTicket]);
 
   const handleRegister = async (evt: EventDto) => {
@@ -311,7 +333,7 @@ export default function Event() {
               {selectedTicket.eventDate} • {selectedTicket.eventTime} • {selectedTicket.eventLocation}
             </p>
 
-            {qrDataUrl && (
+            {qrState && qrState.code === selectedTicket.ticketCode && qrState.url && (
               <div
                 style={{
                   display: "inline-block",
@@ -322,7 +344,7 @@ export default function Event() {
                   marginBottom: "1rem",
                 }}
               >
-                <img src={qrDataUrl} alt="FEC Event QR Ticket" width={220} height={220} />
+                <img src={qrState.url} alt="FEC Event QR Ticket" width={220} height={220} />
               </div>
             )}
 

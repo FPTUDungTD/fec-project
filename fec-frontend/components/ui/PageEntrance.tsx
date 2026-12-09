@@ -161,13 +161,15 @@ export default function PageEntrance({
           onClick={triggerShutterOpen}
           role="presentation"
           aria-hidden="true"
+          suppressHydrationWarning
         >
           {/* 5 Architectural Vertical Shutters */}
-          <div className="fec-shutter-grid">
+          <div className="fec-shutter-grid" suppressHydrationWarning>
             {SHUTTER_COLUMNS.map((colIndex) => (
               <div
                 key={colIndex}
                 className={`fec-shutter-col fec-shutter-col--${colIndex}`}
+                suppressHydrationWarning
               />
             ))}
           </div>

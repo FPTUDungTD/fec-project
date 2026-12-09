@@ -50,4 +50,26 @@ public class AiTutorController {
     public ResponseEntity<Map<String, Object>> progressDashboard(@AuthenticationPrincipal User user) {
         return ResponseEntity.ok(aiTutorService.getUserProgressDashboard(user));
     }
+
+    @PostMapping("/public/ai/navigate")
+    public ResponseEntity<Map<String, Object>> navigate(
+            @RequestBody Map<String, Object> req,
+            @AuthenticationPrincipal User user
+    ) {
+        String message = req.get("message") != null ? String.valueOf(req.get("message")).trim() : "";
+        if (message.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Vui lòng nhập yêu cầu điều hướng.");
+        }
+        String locale = req.get("locale") != null ? String.valueOf(req.get("locale")) : "vi";
+        String currentPath = req.get("currentPath") != null ? String.valueOf(req.get("currentPath")) : "/";
+        boolean recruitmentOpen = req.get("recruitmentOpen") == null
+                || Boolean.parseBoolean(String.valueOf(req.get("recruitmentOpen")));
+        String effectiveRole = user != null
+                ? user.getRole()
+                : (req.get("role") != null ? String.valueOf(req.get("role")) : "GUEST");
+
+        return ResponseEntity.ok(
+                aiTutorService.navigateWithGemini(message, locale, effectiveRole, currentPath, recruitmentOpen)
+        );
+    }
 }

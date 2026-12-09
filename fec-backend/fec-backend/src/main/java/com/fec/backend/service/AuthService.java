@@ -14,9 +14,11 @@ import org.springframework.transaction.annotation.Transactional;
 import org.springframework.web.multipart.MultipartFile;
 
 import java.io.IOException;
+import java.io.InputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
+import java.nio.file.StandardCopyOption;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -28,7 +30,7 @@ import java.util.UUID;
 public class AuthService {
 
     private static final long MAX_AVATAR_BYTES = 5L * 1024 * 1024;
-    private static final Set<String> ALLOWED_AVATAR_EXTS = Set.of("png", "jpg", "jpeg", "webp", "gif");
+    private static final Set<String> ALLOWED_AVATAR_EXTS = Set.of("png", "jpg", "jpeg", "jfif", "webp", "gif", "bmp", "avif");
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
@@ -225,10 +227,18 @@ public class AuthService {
             if (contentType.contains("png")) ext = "png";
             else if (contentType.contains("webp")) ext = "webp";
             else if (contentType.contains("gif")) ext = "gif";
+            else if (contentType.contains("avif")) ext = "avif";
+            else if (contentType.contains("bmp")) ext = "bmp";
             else if (contentType.contains("jpeg") || contentType.contains("jpg")) ext = "jpg";
         }
-        if (!ALLOWED_AVATAR_EXTS.contains(ext) || (!contentType.isEmpty() && !contentType.startsWith("image/"))) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Chỉ hỗ trợ ảnh định dạng PNG, JPG, WEBP hoặc GIF.");
+        boolean isAllowedContentType = contentType.isEmpty()
+                || contentType.startsWith("image/")
+                || "application/octet-stream".equals(contentType);
+        if (!ALLOWED_AVATAR_EXTS.contains(ext) || !isAllowedContentType) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Chỉ hỗ trợ ảnh định dạng PNG, JPG, JPEG, WEBP, GIF, BMP hoặc AVIF.");
+        }
+        if ("jfif".equals(ext)) {
+            ext = "jpg";
         }
 
         User user = userRepository.findById(currentUser.getUserId())
@@ -240,7 +250,9 @@ public class AuthService {
 
             String fileName = "avatar-" + user.getUserId() + "-" + UUID.randomUUID().toString().substring(0, 8) + "." + ext;
             Path target = avatarDir.resolve(fileName);
-            file.transferTo(target.toFile());
+            try (InputStream inputStream = file.getInputStream()) {
+                Files.copy(inputStream, target, StandardCopyOption.REPLACE_EXISTING);
+            }
 
             deleteOldLocalAvatar(user.getAvatarUrl(), avatarDir);
 

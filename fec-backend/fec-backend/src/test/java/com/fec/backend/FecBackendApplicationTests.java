@@ -318,5 +318,55 @@ class FecBackendApplicationTests {
 
         mockMvc.perform(get("/api/materials/" + createdMatId))
                 .andExpect(status().isNotFound());
+
+        // 11. Unauthenticated / expired token returns 401 JSON (enables automatic JWT refresh)
+        mockMvc.perform(post("/api/admin/events")
+                        .header("Authorization", "Bearer invalid.expired.token")
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("title", "No Auth Event"))))
+                .andExpect(status().isUnauthorized())
+                .andExpect(jsonPath("$.message").isNotEmpty());
+
+        // 12. Admin Create Event (valid -> 201, missing date -> 400 with Vietnamese message)
+        mockMvc.perform(post("/api/admin/events")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "title", "FEC Spring Debate Workshop",
+                                "category", "Workshop",
+                                "description", "Debate clinic",
+                                "speaker", "FEC Academic Team",
+                                "eventDate", "2026-12-25",
+                                "timeRange", "14:00 - 17:00",
+                                "location", "Beta Hall",
+                                "maxCapacity", 80,
+                                "status", "UPCOMING"
+                        ))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.id").isNumber())
+                .andExpect(jsonPath("$.title").value("FEC Spring Debate Workshop"));
+
+        mockMvc.perform(post("/api/admin/events")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "title", "Missing Date Event",
+                                "location", "Beta Hall"
+                        ))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").isNotEmpty());
+
+        // 13. Avatar upload supports .jfif (common Windows JPEG extension)
+        MockMultipartFile jfifAvatar = new MockMultipartFile(
+                "file",
+                "photo.jfif",
+                "image/jpeg",
+                new byte[]{(byte) 0xFF, (byte) 0xD8, (byte) 0xFF, (byte) 0xE0}
+        );
+        mockMvc.perform(multipart("/api/auth/avatar")
+                        .file(jfifAvatar)
+                        .header("Authorization", "Bearer " + guestToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.avatarUrl").isNotEmpty());
     }
 }

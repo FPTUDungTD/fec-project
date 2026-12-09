@@ -35,9 +35,47 @@ public class EventService {
         return events.stream().map(evt -> toEventDto(evt, myTicketsByEvent.get(evt.getId()))).toList();
     }
 
+    @Transactional
     public Event createEvent(Event event) {
+        if (event == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Dữ liệu sự kiện không hợp lệ.");
+        }
         event.setId(null);
-        if (event.getRegisteredCount() < 0) event.setRegisteredCount(0);
+
+        String title = event.getTitle() != null ? event.getTitle().trim() : "";
+        if (title.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Vui lòng nhập tên sự kiện.");
+        }
+        if (title.length() > 200) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Tên sự kiện tối đa 200 ký tự.");
+        }
+        event.setTitle(title);
+
+        String category = event.getCategory() != null ? event.getCategory().trim() : "";
+        event.setCategory(category.isBlank() ? "Workshop" : category);
+
+        if (event.getEventDate() == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Vui lòng chọn ngày tổ chức sự kiện.");
+        }
+
+        String timeRange = event.getTimeRange() != null ? event.getTimeRange().trim() : "";
+        event.setTimeRange(timeRange.isBlank() ? "08:00 - 17:00" : timeRange);
+
+        String location = event.getLocation() != null ? event.getLocation().trim() : "";
+        if (location.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Vui lòng nhập địa điểm tổ chức sự kiện.");
+        }
+        if (location.length() > 200) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Địa điểm tối đa 200 ký tự.");
+        }
+        event.setLocation(location);
+
+        if (event.getSpeaker() != null) {
+            String speaker = event.getSpeaker().trim();
+            event.setSpeaker(speaker.isEmpty() ? null : speaker);
+        }
+
+        event.setRegisteredCount(Math.max(0, event.getRegisteredCount()));
         if (event.getMaxCapacity() <= 0) event.setMaxCapacity(100);
         if (event.getStatus() == null || event.getStatus().isBlank()) event.setStatus("UPCOMING");
         return eventRepository.save(event);

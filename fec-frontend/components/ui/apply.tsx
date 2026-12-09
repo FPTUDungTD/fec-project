@@ -13,8 +13,8 @@ export default function Apply() {
   const [submitting, setSubmitting] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [cvFile, setCvFile] = useState<File | null>(null);
-  const { t } = useLanguage();
-  const { recruitment } = useAuth();
+  const { t, locale } = useLanguage();
+  const { user, isClubMember, isStaff, recruitment } = useAuth();
 
   const [formData, setFormData] = useState({
     fullName: "",
@@ -104,7 +104,45 @@ export default function Apply() {
         </div>
 
         <div className="form-card">
-          {!recruitment.recruitmentOpen ? (
+          {isClubMember ? (
+            <div className="success-box">
+              <div className="success-icon-box" style={{ color: "#059669" }}>
+                <CheckCircle2 size={56} className="success-lucide-icon" strokeWidth={1.75} />
+              </div>
+              <h2>
+                {locale === "vi"
+                  ? "Bạn Đã Là Thành Viên Chính Thức Của FEC!"
+                  : "You Are Already an Official FEC Member!"}
+              </h2>
+              <p>
+                {locale === "vi" ? (
+                  <>
+                    Tài khoản <strong>{user?.fullName || user?.email}</strong> hiện đang có vai trò{" "}
+                    <strong>{user?.role}</strong>, nên bạn không cần nộp đơn tuyển thành viên nữa.
+                  </>
+                ) : (
+                  <>
+                    Your account <strong>{user?.fullName || user?.email}</strong> currently has the{" "}
+                    <strong>{user?.role}</strong> role, so you do not need to submit a recruitment application.
+                  </>
+                )}
+              </p>
+              <div className="success-actions">
+                <Link href={isStaff ? "/admin" : "/dashboard"} className="btn-return-home">
+                  {isStaff
+                    ? locale === "vi"
+                      ? "Mở trang Quản trị"
+                      : "Open Admin Console"
+                    : locale === "vi"
+                      ? "Xem tiến độ cá nhân"
+                      : "Go to My Dashboard"}
+                </Link>
+                <Link href="/event" className="btn-new-app">
+                  {locale === "vi" ? "Xem Sự kiện sắp tới" : "View Upcoming Events"}
+                </Link>
+              </div>
+            </div>
+          ) : !recruitment.recruitmentOpen ? (
             <div className="success-box">
               <div className="success-icon-box" style={{ color: "#dd2b2b" }}>
                 <Lock size={52} strokeWidth={1.75} />

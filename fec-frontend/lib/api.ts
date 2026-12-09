@@ -79,25 +79,37 @@ export function clearAuth() {
   localStorage.removeItem(USER_KEY);
 }
 
+let refreshInFlight: Promise<string | null> | null = null;
+
 async function tryRefreshToken(): Promise<string | null> {
+  if (refreshInFlight) {
+    return refreshInFlight;
+  }
   const refreshToken = getRefreshToken();
   if (!refreshToken) return null;
-  try {
-    const res = await fetch(`${API_BASE}/auth/refresh`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ refreshToken }),
-    });
-    if (!res.ok) {
-      clearAuth();
+
+  refreshInFlight = (async () => {
+    try {
+      const res = await fetch(`${API_BASE}/auth/refresh`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ refreshToken }),
+      });
+      if (!res.ok) {
+        clearAuth();
+        return null;
+      }
+      const data = (await res.json()) as AuthResponse;
+      persistAuth(data);
+      return data.accessToken;
+    } catch {
       return null;
+    } finally {
+      refreshInFlight = null;
     }
-    const data = (await res.json()) as AuthResponse;
-    persistAuth(data);
-    return data.accessToken;
-  } catch {
-    return null;
-  }
+  })();
+
+  return refreshInFlight;
 }
 
 export async function apiFetch<T = unknown>(
@@ -120,7 +132,12 @@ export async function apiFetch<T = unknown>(
     }
   }
 
-  let res = await fetch(url, { ...rest, headers });
+  let res: Response;
+  try {
+    res = await fetch(url, { ...rest, headers });
+  } catch {
+    throw new Error("Không thể kết nối tới máy chủ Backend. Vui lòng kiểm tra Backend đã khởi chạy chưa.");
+  }
 
   if (res.status === 401 && auth && getRefreshToken()) {
     const newToken = await tryRefreshToken();
@@ -136,6 +153,8 @@ export async function apiFetch<T = unknown>(
       const errBody = await res.json();
       if (errBody && errBody.message) {
         message = errBody.message;
+      } else if (errBody && errBody.error) {
+        message = `${errBody.error} (${res.status})`;
       }
     } catch {
       // ignore parse failure

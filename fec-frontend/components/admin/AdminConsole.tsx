@@ -274,10 +274,17 @@ export default function AdminConsole() {
 
   const handleCreateEvent = async (e: React.FormEvent) => {
     e.preventDefault();
+    setBanner(null);
     try {
       await apiFetch("/admin/events", {
         method: "POST",
-        body: JSON.stringify(newEvent),
+        body: JSON.stringify({
+          ...newEvent,
+          title: newEvent.title.trim(),
+          location: newEvent.location.trim(),
+          timeRange: newEvent.timeRange.trim() || "08:00 - 17:00",
+          maxCapacity: newEvent.maxCapacity > 0 ? newEvent.maxCapacity : 100,
+        }),
       });
       setShowEventForm(false);
       setNewEvent({
@@ -834,11 +841,13 @@ export default function AdminConsole() {
                     <input
                       type="date"
                       className="fec-input"
+                      required
                       value={newEvent.eventDate}
                       onChange={(e) => setNewEvent({ ...newEvent, eventDate: e.target.value })}
                     />
                     <input
                       className="fec-input"
+                      required
                       placeholder="Khung giờ (VD: 14:00 - 17:00)"
                       value={newEvent.timeRange}
                       onChange={(e) => setNewEvent({ ...newEvent, timeRange: e.target.value })}
@@ -846,10 +855,17 @@ export default function AdminConsole() {
                     <input
                       type="number"
                       min={1}
+                      required
                       className="fec-input"
                       placeholder="Sức chứa tối đa"
-                      value={newEvent.maxCapacity}
-                      onChange={(e) => setNewEvent({ ...newEvent, maxCapacity: Number(e.target.value) })}
+                      value={newEvent.maxCapacity || ""}
+                      onChange={(e) => {
+                        const parsed = parseInt(e.target.value, 10);
+                        setNewEvent({
+                          ...newEvent,
+                          maxCapacity: Number.isNaN(parsed) ? 0 : Math.max(1, parsed),
+                        });
+                      }}
                     />
                   </div>
                   <div className="fec-grid-2">

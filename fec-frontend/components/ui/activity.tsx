@@ -3,6 +3,7 @@
 import React, { useState } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
+import { useAuth } from "@/context/AuthContext";
 import {
   MessageSquare,
   GraduationCap,
@@ -18,7 +19,9 @@ import "./activity.css";
 
 export default function Activity() {
   const [filter, setFilter] = useState<string>("all");
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
+  const { isClubMember, recruitment } = useAuth();
+  const showApplyLink = !isClubMember && recruitment.recruitmentOpen;
 
   const filteredActivities =
     filter === "all"
@@ -138,8 +141,14 @@ export default function Activity() {
               </div>
 
               <div className="card-action">
-                <Link href="/apply" className="activity-join-btn">
-                  <span>{t.activity.joinBtn}</span>
+                <Link href={showApplyLink ? "/apply" : "/event"} className="activity-join-btn">
+                  <span>
+                    {showApplyLink
+                      ? t.activity.joinBtn
+                      : locale === "vi"
+                        ? "Xem sự kiện sắp tới"
+                        : "View Upcoming Events"}
+                  </span>
                   <ArrowRight size={16} strokeWidth={2.2} />
                 </Link>
               </div>

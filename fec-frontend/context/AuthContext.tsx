@@ -19,6 +19,8 @@ interface RecruitmentInfo {
 
 interface AuthContextType {
   user: AuthUser | null;
+  isClubMember: boolean;
+  isStaff: boolean;
   isLoading: boolean;
   recruitment: RecruitmentInfo;
   login: (email: string, password: string) => Promise<AuthUser>;
@@ -131,10 +133,16 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     }
   }, []);
 
+  const normalizedRole = user?.role?.toUpperCase() || "";
+  const isStaff = normalizedRole === "ADMIN" || normalizedRole === "ORGANIZER";
+  const isClubMember = isStaff || normalizedRole === "MEMBER";
+
   return (
     <AuthContext.Provider
       value={{
         user,
+        isClubMember,
+        isStaff,
         isLoading,
         recruitment,
         login,

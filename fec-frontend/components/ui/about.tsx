@@ -4,6 +4,7 @@ import React from "react";
 import Link from "next/link";
 import Image from "next/image";
 import { useLanguage } from "@/context/LanguageContext";
+import { useAuth } from "@/context/AuthContext";
 import {
   HeartHandshake,
   Smile,
@@ -18,7 +19,9 @@ import {
 import "./about.css";
 
 export default function About() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
+  const { isClubMember, isStaff, recruitment } = useAuth();
+  const canApply = !isClubMember && recruitment.recruitmentOpen;
 
   const getCoreValueIcon = (idx: number) => {
     switch (idx) {
@@ -149,12 +152,18 @@ export default function About() {
                     </ul>
                   </div>
 
-                  <div className="dept-card-footer">
-                    <Link href="/apply" className="dept-apply-link">
-                      <span>Ứng tuyển vào {dept.name.split(" (")[0]}</span>
-                      <ArrowRight size={15} strokeWidth={2.2} />
-                    </Link>
-                  </div>
+                  {canApply && (
+                    <div className="dept-card-footer">
+                      <Link href="/apply" className="dept-apply-link">
+                        <span>
+                          {locale === "vi"
+                            ? `Ứng tuyển vào ${dept.name.split(" (")[0]}`
+                            : `Apply to ${dept.name.split(" (")[0]}`}
+                        </span>
+                        <ArrowRight size={15} strokeWidth={2.2} />
+                      </Link>
+                    </div>
+                  )}
                 </div>
               </article>
             ))}
@@ -163,12 +172,36 @@ export default function About() {
 
         {/* CTA Kêu gọi gia nhập */}
         <div className="about-cta-card">
-          <h2 className="cta-title">{t.about.ctaTitle}</h2>
-          <p className="cta-desc">{t.about.ctaDesc}</p>
+          <h2 className="cta-title">
+            {isClubMember
+              ? locale === "vi"
+                ? "Chào Mừng Thành Viên Chính Thức Của FEC!"
+                : "Welcome, Official FEC Member!"
+              : t.about.ctaTitle}
+          </h2>
+          <p className="cta-desc">
+            {isClubMember
+              ? locale === "vi"
+                ? "Bạn đã là một phần của gia đình FEC. Hãy khám phá các sự kiện sắp tới, tài liệu học tập và theo dõi tiến độ cá nhân ngay nhé."
+                : "You are already part of the FEC family. Explore upcoming events, learning materials, and track your personal progress."
+              : t.about.ctaDesc}
+          </p>
           <div className="cta-actions">
-            <Link href="/apply" className="btn-cta-primary">
-              {t.about.ctaApply}
-            </Link>
+            {isClubMember ? (
+              <Link href={isStaff ? "/admin" : "/dashboard"} className="btn-cta-primary">
+                {isStaff
+                  ? locale === "vi"
+                    ? "Vào trang Quản trị"
+                    : "Open Admin Console"
+                  : locale === "vi"
+                    ? "Xem tiến độ cá nhân"
+                    : "View My Dashboard"}
+              </Link>
+            ) : recruitment.recruitmentOpen ? (
+              <Link href="/apply" className="btn-cta-primary">
+                {t.about.ctaApply}
+              </Link>
+            ) : null}
             <Link href="/event" className="btn-cta-secondary">
               {t.about.ctaEvents}
             </Link>

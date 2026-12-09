@@ -3,6 +3,7 @@ import "./globals.css";
 import { LanguageProvider } from "@/context/LanguageContext";
 import { AuthProvider } from "@/context/AuthContext";
 import PageEntrance from "@/components/ui/PageEntrance";
+import AiNavigator from "@/components/ui/AiNavigator";
 
 export const metadata: Metadata = {
   title: "FEC - FPTU English Club",
@@ -24,6 +25,7 @@ export default function RootLayout({
         <LanguageProvider>
           <AuthProvider>
             <PageEntrance>{children}</PageEntrance>
+            <AiNavigator />
           </AuthProvider>
         </LanguageProvider>
       </body>

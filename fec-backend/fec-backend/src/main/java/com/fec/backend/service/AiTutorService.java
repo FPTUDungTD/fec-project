@@ -98,6 +98,348 @@ public class AiTutorService {
     }
 
     /**
+     * Gemini-powered AI Navigation Assistant for guiding users to FEC pages.
+     */
+    @SuppressWarnings("unchecked")
+    public Map<String, Object> navigateWithGemini(
+            String userMessage,
+            String locale,
+            String userRole,
+            String currentPath,
+            boolean recruitmentOpen
+    ) {
+        String lang = "en".equalsIgnoreCase(locale) ? "en" : "vi";
+        String role = userRole == null ? "GUEST" : userRole.toUpperCase();
+        boolean isStaff = "ADMIN".equals(role) || "ORGANIZER".equals(role);
+        boolean isClubMember = isStaff || "MEMBER".equals(role);
+        boolean isLoggedIn = !"GUEST".equals(role) && !role.isBlank();
+
+        List<Map<String, String>> allowedRoutes = buildAllowedNavigationRoutes(lang, role, isClubMember, isStaff, isLoggedIn, recruitmentOpen);
+        Map<String, Map<String, String>> routeLookup = new LinkedHashMap<>();
+        for (Map<String, String> r : allowedRoutes) {
+            routeLookup.put(r.get("path"), r);
+        }
+
+        if (geminiApiKey != null && !geminiApiKey.isBlank()) {
+            try {
+                String systemPrompt = buildNavigatorSystemPrompt(lang, role, currentPath, isClubMember, recruitmentOpen, allowedRoutes);
+                String rawJson = callGeminiJson(systemPrompt, userMessage);
+                if (rawJson != null && !rawJson.isBlank()) {
+                    String cleaned = stripJsonCodeFences(rawJson);
+                    Map<String, Object> parsed = objectMapper.readValue(cleaned, new TypeReference<>() {});
+
+                    String reply = parsed.get("reply") != null ? String.valueOf(parsed.get("reply")).trim() : "";
+                    boolean autoNavigate = Boolean.TRUE.equals(parsed.get("autoNavigate"));
+                    String targetPath = parsed.get("targetPath") != null ? String.valueOf(parsed.get("targetPath")).trim() : null;
+                    if (targetPath == null || !routeLookup.containsKey(targetPath)) {
+                        targetPath = null;
+                        autoNavigate = false;
+                    }
+
+                    List<Map<String, String>> validSuggestions = new ArrayList<>();
+                    Set<String> seenPaths = new HashSet<>();
+                    if (parsed.get("suggestions") instanceof List<?> rawList) {
+                        for (Object item : rawList) {
+                            if (item instanceof Map<?, ?> m) {
+                                String p = m.get("path") != null ? String.valueOf(m.get("path")).trim() : "";
+                                if (routeLookup.containsKey(p) && seenPaths.add(p)) {
+                                    Map<String, String> meta = routeLookup.get(p);
+                                    Map<String, String> s = new LinkedHashMap<>();
+                                    s.put("path", p);
+                                    s.put("label", m.get("label") != null && !String.valueOf(m.get("label")).isBlank()
+                                            ? String.valueOf(m.get("label")).trim()
+                                            : meta.get("label"));
+                                    s.put("description", m.get("description") != null && !String.valueOf(m.get("description")).isBlank()
+                                            ? String.valueOf(m.get("description")).trim()
+                                            : meta.get("description"));
+                                    validSuggestions.add(s);
+                                }
+                            }
+                        }
+                    }
+                    if (targetPath != null && seenPaths.add(targetPath)) {
+                        Map<String, String> meta = routeLookup.get(targetPath);
+                        validSuggestions.add(0, Map.of(
+                                "path", targetPath,
+                                "label", meta.get("label"),
+                                "description", meta.get("description")
+                        ));
+                    }
+
+                    if (!reply.isBlank()) {
+                        Map<String, Object> out = new LinkedHashMap<>();
+                        out.put("reply", reply);
+                        out.put("autoNavigate", autoNavigate);
+                        out.put("targetPath", targetPath);
+                        out.put("suggestions", validSuggestions);
+                        out.put("provider", "GEMINI");
+                        return out;
+                    }
+                }
+            } catch (Exception ex) {
+                log.warn("Gemini navigator call failed, falling back: {}", ex.getMessage());
+            }
+        }
+
+        return buildNavigatorFallback(userMessage, lang, isClubMember, isStaff, isLoggedIn, recruitmentOpen, routeLookup);
+    }
+
+    private List<Map<String, String>> buildAllowedNavigationRoutes(
+            String lang,
+            String role,
+            boolean isClubMember,
+            boolean isStaff,
+            boolean isLoggedIn,
+            boolean recruitmentOpen
+    ) {
+        boolean vi = "vi".equals(lang);
+        List<Map<String, String>> routes = new ArrayList<>();
+        routes.add(Map.of("path", "/", "label", vi ? "Trang chủ" : "Home",
+                "description", vi ? "Trang giới thiệu tổng quan Câu lạc bộ Tiếng Anh FEC" : "FEC homepage overview & highlights"));
+        routes.add(Map.of("path", "/event", "label", vi ? "Sự kiện & Workshop" : "Events & Workshops",
+                "description", vi ? "Xem lịch sự kiện, workshop và đăng ký nhận vé QR" : "Browse workshops and register for QR event tickets"));
+        routes.add(Map.of("path", "/activity", "label", vi ? "Hoạt động CLB" : "Club Activities",
+                "description", vi ? "Lịch sinh hoạt ESC, Debate, Board Game và Speaking Zone" : "Weekly ESC, Debate, Board Game & Speaking Zone schedules"));
+        routes.add(Map.of("path", "/material", "label", vi ? "Tài liệu học tập" : "Learning Materials",
+                "description", vi ? "Kho tài liệu ngữ pháp, từ vựng học thuật, IELTS, IT English" : "Grammar, Academic Vocabulary, IELTS & IT English resources"));
+        routes.add(Map.of("path", "/practice", "label", vi ? "Luyện tập Quiz" : "Quiz Practice",
+                "description", vi ? "Làm bài trắc nghiệm & luyện viết chấm điểm tự động" : "Take English quizzes and essay practice tests"));
+        routes.add(Map.of("path", "/tutor", "label", vi ? "Gia sư AI 24/7" : "24/7 AI English Tutor",
+                "description", vi ? "Hỏi đáp ngữ pháp, luyện nói và chữa bài viết tiếng Anh" : "Chat with AI English Tutor and review IELTS essays"));
+        routes.add(Map.of("path", "/verify", "label", vi ? "Tra cứu chứng chỉ" : "Verify Certificate",
+                "description", vi ? "Xác thực mã chứng chỉ tham dự sự kiện FEC" : "Verify FEC event participation certificate codes"));
+        routes.add(Map.of("path", "/about", "label", vi ? "Về chúng tôi" : "About FEC",
+                "description", vi ? "Câu chuyện FEC, giá trị cốt lõi và 4 ban chuyên trách" : "FEC story, core values and 4 club departments"));
+        if (isLoggedIn) {
+            routes.add(Map.of("path", "/dashboard", "label", vi ? "Tiến độ & Hồ sơ cá nhân" : "My Dashboard & Profile",
+                    "description", vi ? "Xem điểm quiz, vé QR sự kiện, chứng chỉ và chỉnh sửa avatar" : "View quiz progress, QR tickets, certificates and profile"));
+        } else {
+            routes.add(Map.of("path", "/login", "label", vi ? "Đăng nhập" : "Log In",
+                    "description", vi ? "Đăng nhập vào tài khoản thành viên hoặc quản trị FEC" : "Log in to your FEC account"));
+            routes.add(Map.of("path", "/register", "label", vi ? "Đăng ký tài khoản" : "Sign Up",
+                    "description", vi ? "Tạo tài khoản mới để tham gia sự kiện và làm quiz" : "Create a new account to join events and quizzes"));
+        }
+        if (!isClubMember && recruitmentOpen) {
+            routes.add(Map.of("path", "/apply", "label", vi ? "Ứng tuyển thành viên" : "Apply to Join FEC",
+                    "description", vi ? "Điền đơn đăng ký trở thành thành viên chính thức của FEC" : "Submit your application to become an FEC member"));
+        }
+        if (isStaff) {
+            routes.add(Map.of("path", "/admin", "label", vi ? "Trang Quản trị (Admin)" : "Admin Console",
+                    "description", vi ? "Quản lý thành viên, đơn tuyển quân, sự kiện, check-in QR và chứng chỉ" : "Manage members, recruitment, events, QR check-in & certificates"));
+        }
+        if ("ADMIN".equals(role)) {
+            routes.add(Map.of("path", "/admin/permissions", "label", vi ? "Phân quyền hệ thống" : "Role Permissions",
+                    "description", vi ? "Phân quyền vai trò ADMIN, ORGANIZER, MEMBER" : "Manage user roles and system permissions"));
+        }
+        return routes;
+    }
+
+    private String buildNavigatorSystemPrompt(
+            String lang,
+            String role,
+            String currentPath,
+            boolean isClubMember,
+            boolean recruitmentOpen,
+            List<Map<String, String>> allowedRoutes
+    ) {
+        StringBuilder sb = new StringBuilder();
+        sb.append("You are FEC AI Navigation Assistant for FPTU English Club (FEC) website.\n");
+        sb.append("Reply concisely and warmly in ").append("en".equals(lang) ? "English" : "Vietnamese").append(".\n");
+        sb.append("User context: role=").append(role)
+                .append(", isClubMember=").append(isClubMember)
+                .append(", recruitmentOpen=").append(recruitmentOpen)
+                .append(", currentPath=").append(currentPath).append(".\n");
+        sb.append("Allowed pages you may navigate to (ONLY use paths from this exact list):\n");
+        for (Map<String, String> r : allowedRoutes) {
+            sb.append("- ").append(r.get("path")).append(" | ").append(r.get("label")).append(": ").append(r.get("description")).append("\n");
+        }
+        sb.append("Rules:\n");
+        sb.append("1. If the user clearly wants to go to a specific page (e.g., 'mở trang sự kiện', 'đưa tôi đến tài liệu', 'muốn làm quiz', 'xem chứng chỉ', 'vào admin'), set autoNavigate=true and targetPath to that exact path.\n");
+        sb.append("2. If the user asks a general question or wants recommendations, set autoNavigate=false and include 1-3 relevant pages in suggestions.\n");
+        sb.append("3. If the user asks for /apply but isClubMember=true, explain politely they are already an official member and suggest /dashboard or /event instead.\n");
+        sb.append("4. If the user asks for /admin but role is not ADMIN/ORGANIZER, explain politely that page is restricted to club staff.\n");
+        sb.append("Return ONLY valid JSON with this exact shape:\n");
+        sb.append("{\"reply\":\"string\",\"autoNavigate\":boolean,\"targetPath\":\"string or null\",\"suggestions\":[{\"path\":\"string\",\"label\":\"string\",\"description\":\"string\"}]}");
+        return sb.toString();
+    }
+
+    @SuppressWarnings("unchecked")
+    private String callGeminiJson(String systemPrompt, String userPrompt) {
+        List<String> modelsToTry = new ArrayList<>();
+        if (geminiModel != null && !geminiModel.isBlank()) {
+            modelsToTry.add(geminiModel.trim());
+        }
+        if (!modelsToTry.contains("gemini-2.5-flash")) {
+            modelsToTry.add("gemini-2.5-flash");
+        }
+        if (!modelsToTry.contains("gemini-2.0-flash")) {
+            modelsToTry.add("gemini-2.0-flash");
+        }
+
+        RestClient client = RestClient.create();
+        for (String model : modelsToTry) {
+            try {
+                String url = "https://generativelanguage.googleapis.com/v1beta/models/"
+                        + model + ":generateContent?key=" + geminiApiKey;
+                Map<String, Object> body = Map.of(
+                        "systemInstruction", Map.of(
+                                "parts", List.of(Map.of("text", systemPrompt))
+                        ),
+                        "contents", List.of(
+                                Map.of("role", "user", "parts", List.of(Map.of("text", userPrompt)))
+                        ),
+                        "generationConfig", Map.of(
+                                "temperature", 0.2,
+                                "responseMimeType", "application/json"
+                        )
+                );
+                Map<String, Object> resp = client.post()
+                        .uri(url)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(body)
+                        .retrieve()
+                        .body(Map.class);
+                if (resp != null && resp.get("candidates") instanceof List<?> candidates && !candidates.isEmpty()) {
+                    Map<String, Object> first = (Map<String, Object>) candidates.get(0);
+                    Map<String, Object> content = (Map<String, Object>) first.get("content");
+                    List<Map<String, Object>> parts = (List<Map<String, Object>>) content.get("parts");
+                    if (parts != null && !parts.isEmpty()) {
+                        return String.valueOf(parts.get(0).get("text"));
+                    }
+                }
+            } catch (Exception ex) {
+                log.warn("Gemini JSON call failed on model {}: {}", model, ex.getMessage());
+            }
+        }
+        return null;
+    }
+
+    private String stripJsonCodeFences(String raw) {
+        String s = raw.trim();
+        if (s.startsWith("```")) {
+            s = s.replaceFirst("^```(?:json)?\\s*", "");
+            s = s.replaceFirst("\\s*```$", "");
+        }
+        return s.trim();
+    }
+
+    private Map<String, Object> buildNavigatorFallback(
+            String message,
+            String lang,
+            boolean isClubMember,
+            boolean isStaff,
+            boolean isLoggedIn,
+            boolean recruitmentOpen,
+            Map<String, Map<String, String>> routeLookup
+    ) {
+        boolean vi = "vi".equals(lang);
+        String lower = message.toLowerCase();
+        String target = null;
+        String reply = null;
+
+        if (lower.contains("admin") || lower.contains("quản trị") || lower.contains("điểm danh") || lower.contains("check-in") || lower.contains("duyệt đơn")) {
+            if (isStaff && routeLookup.containsKey("/admin")) {
+                target = "/admin";
+                reply = vi ? "Mình đang đưa bạn tới Trang Quản trị (Admin Console) để quản lý CLB và check-in QR." : "Taking you to the Admin Console now.";
+            } else {
+                reply = vi ? "Trang Quản trị chỉ dành cho Ban Chủ nhiệm (ADMIN) và Ban Tổ chức (ORGANIZER). Bạn có thể xem Sự kiện hoặc Hồ sơ cá nhân nhé!"
+                        : "The Admin Console is restricted to Club Admins and Organizers.";
+            }
+        } else if (lower.contains("phân quyền") || lower.contains("permission")) {
+            if (routeLookup.containsKey("/admin/permissions")) {
+                target = "/admin/permissions";
+                reply = vi ? "Đang chuyển bạn đến trang Phân quyền hệ thống." : "Navigating to Role Permissions.";
+            }
+        } else if (lower.contains("ứng tuyển") || lower.contains("tuyển thành viên") || lower.contains("gia nhập") || lower.contains("apply")) {
+            if (isClubMember) {
+                target = isStaff ? "/admin" : "/dashboard";
+                reply = vi ? "Bạn đã là thành viên chính thức của FEC rồi nên không cần nộp đơn ứng tuyển nữa! Mình gợi ý bạn mở Bảng điều khiển cá nhân nhé."
+                        : "You are already an official FEC member! Opening your dashboard instead.";
+            } else if (recruitmentOpen && routeLookup.containsKey("/apply")) {
+                target = "/apply";
+                reply = vi ? "Cổng tuyển quân FEC đang mở! Mình đang đưa bạn đến trang Ứng tuyển thành viên." : "Recruitment is open! Taking you to the Apply page.";
+            } else {
+                target = "/event";
+                reply = vi ? "Hiện đợt tuyển thành viên đang tạm đóng. Bạn có thể tham gia các Sự kiện công khai của FEC nhé!"
+                        : "Member recruitment is currently closed. You can check out upcoming FEC events!";
+            }
+        } else if (lower.contains("sự kiện") || lower.contains("workshop") || lower.contains("event") || lower.contains("vé")) {
+            target = "/event";
+            reply = vi ? "Mình đang đưa bạn tới trang Sự kiện & Workshop của FEC để xem lịch và đăng ký vé QR." : "Taking you to FEC Events & Workshops.";
+        } else if (lower.contains("hoạt động") || lower.contains("activity") || lower.contains("esc") || lower.contains("debate") || lower.contains("board game")) {
+            target = "/activity";
+            reply = vi ? "Đang chuyển đến trang Hoạt động CLB (ESC, Debate, Speaking Zone)." : "Navigating to Club Activities.";
+        } else if (lower.contains("tài liệu") || lower.contains("material") || lower.contains("ngữ pháp") || lower.contains("từ vựng") || lower.contains("ielts")) {
+            target = "/material";
+            reply = vi ? "Mình đang mở Kho Tài liệu học tập FEC cho bạn." : "Opening FEC Learning Materials.";
+        } else if (lower.contains("quiz") || lower.contains("luyện tập") || lower.contains("bài test") || lower.contains("practice") || lower.contains("trắc nghiệm")) {
+            target = "/practice";
+            reply = vi ? "Đang đưa bạn đến trang Luyện tập Quiz & Chấm điểm tự động." : "Taking you to Quiz Practice.";
+        } else if (lower.contains("gia sư") || lower.contains("tutor") || lower.contains("chữa bài") || lower.contains("writing") || lower.contains("học tiếng anh")) {
+            target = "/tutor";
+            reply = vi ? "Mình đang mở trang Gia sư AI 24/7 để hỗ trợ bạn học tiếng Anh và sửa bài viết." : "Opening the 24/7 AI English Tutor.";
+        } else if (lower.contains("chứng chỉ") || lower.contains("certificate") || lower.contains("verify") || lower.contains("tra cứu")) {
+            target = "/verify";
+            reply = vi ? "Đang chuyển đến trang Tra cứu & Xác thực chứng chỉ FEC." : "Navigating to Certificate Verification.";
+        } else if (lower.contains("về chúng tôi") || lower.contains("giới thiệu") || lower.contains("about") || lower.contains("4 ban") || lower.contains("ban chuyên")) {
+            target = "/about";
+            reply = vi ? "Đang mở trang Về FEC — giới thiệu câu chuyện và 4 ban chuyên trách." : "Opening the About FEC page.";
+        } else if (lower.contains("tiến độ") || lower.contains("hồ sơ") || lower.contains("dashboard") || lower.contains("avatar") || lower.contains("điểm")) {
+            if (isLoggedIn && routeLookup.containsKey("/dashboard")) {
+                target = "/dashboard";
+                reply = vi ? "Mình đang mở Bảng tiến độ & Hồ sơ cá nhân của bạn." : "Opening your personal Dashboard.";
+            } else {
+                target = "/login";
+                reply = vi ? "Bạn cần đăng nhập để xem tiến độ cá nhân. Mình đang chuyển đến trang Đăng nhập nhé." : "Please log in to view your dashboard.";
+            }
+        } else if (lower.contains("đăng nhập") || lower.contains("login")) {
+            target = isLoggedIn ? "/dashboard" : "/login";
+            reply = isLoggedIn
+                    ? (vi ? "Bạn đã đăng nhập rồi! Mình đưa bạn về trang Tiến độ cá nhân nhé." : "You are already logged in! Taking you to your dashboard.")
+                    : (vi ? "Đang chuyển đến trang Đăng nhập." : "Taking you to Log In.");
+        } else if (lower.contains("đăng ký") || lower.contains("register") || lower.contains("sign up")) {
+            target = isLoggedIn ? "/dashboard" : "/register";
+            reply = isLoggedIn
+                    ? (vi ? "Bạn đã có tài khoản và đang đăng nhập rồi!" : "You are already signed in!")
+                    : (vi ? "Đang chuyển đến trang Đăng ký tài khoản." : "Taking you to Sign Up.");
+        } else if (lower.contains("trang chủ") || lower.contains("home")) {
+            target = "/";
+            reply = vi ? "Đang đưa bạn về Trang chủ FEC." : "Taking you back to the Home page.";
+        }
+
+        List<Map<String, String>> suggestions = new ArrayList<>();
+        if (target != null && routeLookup.containsKey(target)) {
+            suggestions.add(routeLookup.get(target));
+        } else {
+            if (reply == null) {
+                reply = vi
+                        ? "Mình là Trợ lý điều hướng AI của FEC! Bạn muốn đi tới trang nào? Hãy chọn nhanh bên dưới hoặc nhắn cho mình biết nhu cầu của bạn nhé."
+                        : "I'm the FEC AI Navigation Assistant! Where would you like to go? Pick a quick destination below or tell me what you need.";
+            }
+            for (String p : List.of("/event", "/material", "/practice", "/tutor")) {
+                if (routeLookup.containsKey(p)) {
+                    suggestions.add(routeLookup.get(p));
+                }
+            }
+            if (isStaff && routeLookup.containsKey("/admin")) {
+                suggestions.add(0, routeLookup.get("/admin"));
+            } else if (isLoggedIn && routeLookup.containsKey("/dashboard")) {
+                suggestions.add(0, routeLookup.get("/dashboard"));
+            } else if (!isClubMember && recruitmentOpen && routeLookup.containsKey("/apply")) {
+                suggestions.add(0, routeLookup.get("/apply"));
+            }
+        }
+
+        Map<String, Object> out = new LinkedHashMap<>();
+        out.put("reply", reply);
+        out.put("autoNavigate", target != null);
+        out.put("targetPath", target);
+        out.put("suggestions", suggestions);
+        out.put("provider", "BUILTIN_FALLBACK");
+        return out;
+    }
+
+    /**
      * AI Writing & Essay Corrector (used both by /api/ai/review-writing and Essay Quiz auto-feedback).
      */
     public Map<String, Object> reviewWriting(String prompt, String essayText) {

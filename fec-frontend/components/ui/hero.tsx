@@ -8,8 +8,8 @@ import { ArrowRight, Compass } from "lucide-react";
 import "./hero.css";
 
 export default function Hero() {
-  const { t } = useLanguage();
-  const { recruitment } = useAuth();
+  const { t, locale } = useLanguage();
+  const { isClubMember, isStaff, recruitment } = useAuth();
 
   return (
     <section className="hero-section">
@@ -25,7 +25,20 @@ export default function Hero() {
         </h1>
         <p className="hero-desc hero-enter hero-enter--3">{t.hero.desc}</p>
         <div className="hero-actions hero-enter hero-enter--4">
-          {recruitment.recruitmentOpen ? (
+          {isClubMember ? (
+            <Link href={isStaff ? "/admin" : "/dashboard"} className="btn-primary">
+              <span>
+                {isStaff
+                  ? locale === "vi"
+                    ? "Vào trang Quản trị"
+                    : "Admin Console"
+                  : locale === "vi"
+                    ? "Xem tiến độ của tôi"
+                    : "My Dashboard"}
+              </span>
+              <ArrowRight size={18} strokeWidth={2.2} />
+            </Link>
+          ) : recruitment.recruitmentOpen ? (
             <Link href="/apply" className="btn-primary">
               <span>{t.hero.joinNow}</span>
               <ArrowRight size={18} strokeWidth={2.2} />
@@ -36,9 +49,9 @@ export default function Hero() {
               <ArrowRight size={18} strokeWidth={2.2} />
             </Link>
           )}
-          <Link href="/about" className="btn-secondary">
+          <Link href={isClubMember ? "/event" : "/about"} className="btn-secondary">
             <Compass size={18} strokeWidth={2.2} />
-            <span>{t.hero.discoverMore}</span>
+            <span>{isClubMember ? t.features.eventAction : t.hero.discoverMore}</span>
           </Link>
         </div>
       </div>

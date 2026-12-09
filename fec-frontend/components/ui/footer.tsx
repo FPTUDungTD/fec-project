@@ -2,11 +2,13 @@
 
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
+import { useAuth } from "@/context/AuthContext";
 import { MapPin, Mail } from "lucide-react";
 import "./footer.css";
 
 export default function Footer() {
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
+  const { isClubMember, isStaff, recruitment } = useAuth();
 
   return (
     <footer className="Footer">
@@ -40,9 +42,23 @@ export default function Footer() {
             <li>
               <Link href="/material">{t.footer.material}</Link>
             </li>
-            <li>
-              <Link href="/apply">{t.footer.apply}</Link>
-            </li>
+            {isClubMember ? (
+              <li>
+                <Link href={isStaff ? "/admin" : "/dashboard"}>
+                  {isStaff
+                    ? locale === "vi"
+                      ? "Quản trị CLB"
+                      : "Admin Console"
+                    : locale === "vi"
+                      ? "Tiến độ cá nhân"
+                      : "My Dashboard"}
+                </Link>
+              </li>
+            ) : recruitment.recruitmentOpen ? (
+              <li>
+                <Link href="/apply">{t.footer.apply}</Link>
+              </li>
+            ) : null}
           </ul>
         </div>
 

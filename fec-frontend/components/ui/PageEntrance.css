@@ -25,6 +25,7 @@
   inset: 0;
   display: grid;
   grid-template-columns: repeat(5, 1fr);
+  pointer-events: none;
 }
 
 .fec-shutter-col {
@@ -246,6 +247,7 @@
   height: 3px;
   background-color: rgba(255, 255, 255, 0.08);
   z-index: 4;
+  pointer-events: none;
   transition: opacity 0.2s ease;
 }
 

@@ -1,6 +1,6 @@
 "use client";
 
-import React, { createContext, useContext, useState, useEffect } from "react";
+import React, { createContext, useContext, useEffect, useSyncExternalStore } from "react";
 import { vi } from "@/locales/vi";
 import { en } from "@/locales/en";
 
@@ -19,18 +19,38 @@ const translationsMap: Record<Locale, Translations> = {
   en,
 };
 
+const LOCALE_KEY = "fec_locale";
+const LOCALE_EVENT = "fec-locale-change";
+
+function subscribeLocale(callback: () => void) {
+  if (typeof window === "undefined") return () => {};
+  const handler = () => callback();
+  window.addEventListener("storage", handler);
+  window.addEventListener(LOCALE_EVENT, handler);
+  return () => {
+    window.removeEventListener("storage", handler);
+    window.removeEventListener(LOCALE_EVENT, handler);
+  };
+}
+
+function getLocaleSnapshot(): Locale {
+  if (typeof window === "undefined") return "vi";
+  const saved = window.localStorage.getItem(LOCALE_KEY);
+  return saved === "en" ? "en" : "vi";
+}
+
+function getServerLocaleSnapshot(): Locale {
+  return "vi";
+}
+
 const LanguageContext = createContext<LanguageContextType | undefined>(undefined);
 
 export function LanguageProvider({ children }: { children: React.ReactNode }) {
-  const [locale, setLocaleState] = useState<Locale>(() => {
-    if (typeof window !== "undefined") {
-      const saved = localStorage.getItem("fec_locale") as Locale | null;
-      if (saved === "vi" || saved === "en") {
-        return saved;
-      }
-    }
-    return "vi";
-  });
+  const locale = useSyncExternalStore(
+    subscribeLocale,
+    getLocaleSnapshot,
+    getServerLocaleSnapshot
+  );
 
   useEffect(() => {
     if (typeof document !== "undefined") {
@@ -39,9 +59,9 @@ export function LanguageProvider({ children }: { children: React.ReactNode }) {
   }, [locale]);
 
   const setLocale = (newLocale: Locale) => {
-    setLocaleState(newLocale);
     if (typeof window !== "undefined") {
-      localStorage.setItem("fec_locale", newLocale);
+      window.localStorage.setItem(LOCALE_KEY, newLocale);
+      window.dispatchEvent(new Event(LOCALE_EVENT));
     }
   };
 

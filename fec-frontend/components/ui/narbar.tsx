@@ -22,11 +22,11 @@ import "./narbar.css";
 export default function Narbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
   const { t, locale } = useLanguage();
-  const { user, recruitment, logout } = useAuth();
+  const { user, isClubMember, isStaff, recruitment, logout } = useAuth();
   const router = useRouter();
 
   const isApplyOpen = recruitment.recruitmentOpen;
-  const isStaff = user && (user.role === "ADMIN" || user.role === "ORGANIZER");
+  const showApplyButton = !isClubMember;
   const avatarSrc = resolveMediaUrl(user?.avatarUrl);
   const userInitial = ((user?.fullName || user?.username || "U").trim()[0] || "U").toUpperCase();
 
@@ -51,15 +51,16 @@ export default function Narbar() {
         <div className="Header-right desktop-only">
           <LanguageSwitcher theme="light" />
 
-          {isApplyOpen ? (
-            <Link href="/apply" className="Button-apply">
-              {t.navbar.applyNow}
-            </Link>
-          ) : (
-            <span className="Button-apply-disabled" title={t.navbar.applyTooltip}>
-              {t.navbar.applyClosed}
-            </span>
-          )}
+          {showApplyButton &&
+            (isApplyOpen ? (
+              <Link href="/apply" className="Button-apply">
+                {t.navbar.applyNow}
+              </Link>
+            ) : (
+              <span className="Button-apply-disabled" title={t.navbar.applyTooltip}>
+                {t.navbar.applyClosed}
+              </span>
+            ))}
 
           {user ? (
             <div className="Header-user-actions">
@@ -185,7 +186,7 @@ export default function Narbar() {
             <Link href="/about" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
               {t.subnav.about}
             </Link>
-            {isApplyOpen && (
+            {showApplyButton && isApplyOpen && (
               <Link href="/apply" className="mobile-nav-link" style={{ color: "#059669" }} onClick={() => setMobileMenuOpen(false)}>
                 {t.navbar.applyNow}
               </Link>
