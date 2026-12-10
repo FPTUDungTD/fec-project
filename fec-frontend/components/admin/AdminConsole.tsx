@@ -1047,7 +1047,7 @@ export default function AdminConsole() {
                     onChange={(e) => setNewMat({ ...newMat, department: e.target.value })}
                   >
                     <option value="ACADEMIC">Ban Chuyên môn (ACADEMIC)</option>
-                    <option value="EXTERNAL">Ban Đối ngoại (EXTERNAL)</option>
+                    <option value="EXTERNAL">Ban Đối nội (INTERNAL)</option>
                     <option value="CONTENT">Ban Nội dung (CONTENT)</option>
                     <option value="MEDIA">Ban Truyền thông (MEDIA)</option>
                     <option value="ALL">Chung toàn CLB (ALL)</option>

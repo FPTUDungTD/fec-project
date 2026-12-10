@@ -111,7 +111,7 @@ export const en = {
       },
       {
         id: "external",
-        name: "External Relations Department",
+        name: "Internal Relations Department",
         tagline: "Global Bridge & Partnership Development",
         image: "/Ban_doi_noi.jpg",
         icon: "external",

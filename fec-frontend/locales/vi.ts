@@ -111,7 +111,7 @@ export const vi = {
       },
       {
         id: "external",
-        name: "Ban Đối Ngoại (External Relations)",
+        name: "Ban Đối Nội (Internal Relations)",
         tagline: "Cầu nối lan tỏa & Kết nối đối tác quốc tế",
         image: "/Ban_doi_noi.jpg",
         icon: "external",

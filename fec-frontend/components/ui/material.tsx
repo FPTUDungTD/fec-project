@@ -41,7 +41,7 @@ interface MaterialItem {
 const DEPARTMENTS = [
   { key: "ALL", label: "Tất cả các Ban" },
   { key: "ACADEMIC", label: "Ban Chuyên môn" },
-  { key: "EXTERNAL", label: "Ban Đối ngoại" },
+  { key: "EXTERNAL", label: "Ban Đối nội" },
   { key: "CONTENT", label: "Ban Nội dung" },
   { key: "MEDIA", label: "Ban Truyền thông" },
 ];
@@ -155,7 +155,7 @@ export default function Material() {
             onClick={() => setActiveCategory("grammar")}
           >
             <PenTool size={14} strokeWidth={2} />
-            <span>{t.material.grammarCat.replace(/^.*?\s+/, "")}</span>
+            <span>{t.material.grammarCat}</span>
           </button>
           <button
             type="button"
@@ -163,7 +163,7 @@ export default function Material() {
             onClick={() => setActiveCategory("vocab")}
           >
             <BookOpen size={14} strokeWidth={2} />
-            <span>{t.material.vocabCat.replace(/^.*?\s+/, "")}</span>
+            <span>{t.material.vocabCat}</span>
           </button>
           <button
             type="button"
@@ -171,7 +171,7 @@ export default function Material() {
             onClick={() => setActiveCategory("ielts")}
           >
             <Target size={14} strokeWidth={2} />
-            <span>{t.material.ieltsCat.replace(/^.*?\s+/, "")}</span>
+            <span>{t.material.ieltsCat}</span>
           </button>
           <button
             type="button"
@@ -179,7 +179,7 @@ export default function Material() {
             onClick={() => setActiveCategory("speaking")}
           >
             <Mic size={14} strokeWidth={2} />
-            <span>{t.material.speakingCat.replace(/^.*?\s+/, "")}</span>
+            <span>{t.material.speakingCat}</span>
           </button>
         </div>
 
