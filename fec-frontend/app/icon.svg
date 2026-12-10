@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64" width="64" height="64">
+  <rect x="2" y="2" width="60" height="60" rx="14" fill="#ffffff" stroke="#dd2b2b" stroke-width="3"/>
+  <!-- FEC skyline roof silhouette -->
+  <path d="M12 24 L17 20 L21 15 L24 20 L27 18 L32 8 L37 18 L40 20 L43 15 L47 20 L52 24"
+        fill="none" stroke="#5c4f4c" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M32 10 L36 18 L36 24 L32 24 Z" fill="#5c4f4c"/>
+  <!-- Bold FEC club wordmark -->
+  <text x="32" y="42.5"
+        text-anchor="middle"
+        font-family="Arial, Helvetica, sans-serif"
+        font-weight="900"
+        font-size="21"
+        letter-spacing="0.5"
+        fill="#dd2b2b">FEC</text>
+  <!-- Open book chevron -->
+  <path d="M13 48 L32 54 L51 48" fill="none" stroke="#5c4f4c" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"/>
+  <path d="M19 52 L32 56.5 L45 52" fill="none" stroke="#5c4f4c" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+</svg>
