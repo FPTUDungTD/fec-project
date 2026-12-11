@@ -28,6 +28,9 @@ import {
   Upload,
   Lock,
   Unlock,
+  Copy,
+  Check,
+  X,
 } from "lucide-react";
 import "@/components/ui/fec-modules.css";
 
@@ -94,12 +97,12 @@ interface MaterialItem {
   downloads: number;
 }
 
-interface EmailLogItem {
-  id: number;
-  recipient: string;
+interface ManualMailDraft {
+  recipientName: string;
+  recipientEmail: string;
   subject: string;
-  status: string;
-  createdAt: string;
+  body: string;
+  kind: "APPROVED" | "REJECTED";
 }
 
 type AdminTab = "recruitment" | "users" | "events" | "checkin" | "materials";
@@ -115,7 +118,8 @@ export default function AdminConsole() {
   const [users, setUsers] = useState<AuthUser[]>([]);
   const [events, setEvents] = useState<EventAdminItem[]>([]);
   const [materials, setMaterials] = useState<MaterialItem[]>([]);
-  const [emailLogs, setEmailLogs] = useState<EmailLogItem[]>([]);
+  const [manualMailDraft, setManualMailDraft] = useState<ManualMailDraft | null>(null);
+  const [copiedMail, setCopiedMail] = useState(false);
   const [banner, setBanner] = useState<{ type: "success" | "error" | "info"; text: string } | null>(null);
 
   // Recruitment config inputs
@@ -173,16 +177,14 @@ export default function AdminConsole() {
       setMaterials(mats);
 
       if (isAdmin) {
-        const [ov, apps, usrs, logs] = await Promise.all([
+        const [ov, apps, usrs] = await Promise.all([
           apiFetch<AdminOverview>("/admin/overview"),
           apiFetch<ApplicationItem[]>("/admin/applications"),
           apiFetch<AuthUser[]>("/admin/users"),
-          apiFetch<EmailLogItem[]>("/admin/email-logs"),
         ]);
         setOverview(ov);
         setApplications(apps);
         setUsers(usrs);
-        setEmailLogs(logs);
       }
     } catch {
       // ignore
@@ -222,21 +224,53 @@ export default function AdminConsole() {
     }
   };
 
+  const buildGmailComposeUrl = (to: string, subject: string, body: string) =>
+    `https://mail.google.com/mail/?view=cm&fs=1&to=${encodeURIComponent(to)}&su=${encodeURIComponent(subject)}&body=${encodeURIComponent(body)}`;
+
+  const handleCopyManualMail = async (draft: ManualMailDraft) => {
+    try {
+      await navigator.clipboard.writeText(`Người nhận: ${draft.recipientEmail}\nTiêu đề: ${draft.subject}\n\n${draft.body}`);
+      setCopiedMail(true);
+      window.setTimeout(() => setCopiedMail(false), 2000);
+    } catch {
+      // ignore clipboard permission errors
+    }
+  };
+
   const handleApproveApp = async (app: ApplicationItem) => {
     setBanner(null);
+    setCopiedMail(false);
     try {
       const res = await apiFetch<{
         newlyCreatedAccount: boolean;
         temporaryPassword?: string;
-        emailStatus: string;
+        manualEmailSubject?: string;
+        manualEmailBody?: string;
         user: AuthUser;
       }>(`/admin/applications/${app.id}/approve`, { method: "POST" });
+
+      const subject =
+        res.manualEmailSubject ||
+        "[FEC - FPTU English Club] Chúc mừng bạn chính thức trở thành Thành viên FEC!";
+      const body =
+        res.manualEmailBody ||
+        (res.newlyCreatedAccount
+          ? `Xin chào ${app.fullName},\n\nChúc mừng bạn đã trúng tuyển vào FPTU English Club (FEC)!\n- Email đăng nhập: ${res.user.email}\n- Mật khẩu tạm thời: ${res.temporaryPassword}\n\nBe nice - Be kind - Be smart!\nBan Chủ nhiệm FPTU English Club (FEC)`
+          : `Xin chào ${app.fullName},\n\nChúc mừng bạn đã trúng tuyển vào FPTU English Club (FEC)! Tài khoản ${res.user.email} của bạn đã được nâng cấp lên vai trò Thành viên chính thức (MEMBER).\n\nBe nice - Be kind - Be smart!\nBan Chủ nhiệm FPTU English Club (FEC)`);
+
+      setManualMailDraft({
+        recipientName: app.fullName,
+        recipientEmail: app.email,
+        subject,
+        body,
+        kind: "APPROVED",
+      });
 
       setBanner({
         type: "success",
         text: res.newlyCreatedAccount
-          ? `Đã duyệt ${app.fullName}! Tạo mới tài khoản MEMBER (${res.user.email} | MK tạm: ${res.temporaryPassword}) & gửi email [${res.emailStatus}].`
-          : `Đã duyệt ${app.fullName}! Tự động nâng cấp tài khoản ${res.user.email} lên role MEMBER & gửi email [${res.emailStatus}].`,
+          ? `Đã duyệt ${app.fullName}! Tạo mới tài khoản MEMBER (${res.user.email} | MK tạm: ${res.temporaryPassword}). Bấm "Mở Gmail gửi ngay" bên dưới để gửi mail thủ công.`
+          : `Đã duyệt ${app.fullName}! Đã nâng cấp tài khoản ${res.user.email} lên role MEMBER. Bấm "Mở Gmail gửi ngay" bên dưới để gửi mail thủ công.`,
       });
       await loadAll();
     } catch (err) {
@@ -246,12 +280,24 @@ export default function AdminConsole() {
 
   const handleRejectApp = async (app: ApplicationItem) => {
     setBanner(null);
+    setCopiedMail(false);
     try {
+      const note = "Hẹn gặp lại bạn ở đợt tuyển tiếp theo của FEC!";
       await apiFetch(`/admin/applications/${app.id}/reject`, {
         method: "POST",
-        body: JSON.stringify({ reviewNote: "Hẹn gặp lại bạn ở đợt tuyển tiếp theo của FEC!" }),
+        body: JSON.stringify({ reviewNote: note }),
       });
-      setBanner({ type: "info", text: `Đã từ chối đơn của ${app.fullName} và gửi email thông báo.` });
+      setManualMailDraft({
+        recipientName: app.fullName,
+        recipientEmail: app.email,
+        subject: "[FEC - FPTU English Club] Thông báo kết quả ứng tuyển thành viên",
+        body: `Xin chào ${app.fullName},\n\nCảm ơn bạn đã dành thời gian ứng tuyển vào FPTU English Club (FEC).\nRất tiếc trong đợt tuyển lần này chúng mình chưa thể đồng hành cùng bạn.\nGhi chú: ${note}\n\nBạn vẫn luôn được chào đón tham gia các buổi Weekly ESC và Workshop công khai của FEC!\nTrân trọng,\nFPTU English Club (FEC)`,
+        kind: "REJECTED",
+      });
+      setBanner({
+        type: "info",
+        text: `Đã từ chối đơn của ${app.fullName}. Bạn có thể bấm "Mở Gmail gửi ngay" bên dưới để gửi thông báo thủ công.`,
+      });
       await loadAll();
     } catch (err) {
       setBanner({ type: "error", text: err instanceof Error ? err.message : "Lỗi từ chối đơn." });
@@ -695,7 +741,23 @@ export default function AdminConsole() {
                               </button>
                             </div>
                           ) : (
-                            <span style={{ fontSize: "0.78rem", color: "#6b7280" }}>Đã xử lý</span>
+                            <a
+                              href={buildGmailComposeUrl(
+                                app.email,
+                                app.status === "APPROVED"
+                                  ? "[FEC - FPTU English Club] Chúc mừng bạn chính thức trở thành Thành viên FEC!"
+                                  : "[FEC - FPTU English Club] Thông báo kết quả ứng tuyển thành viên",
+                                app.status === "APPROVED"
+                                  ? `Xin chào ${app.fullName},\n\nChúc mừng bạn đã trúng tuyển vào Ban ${app.department.toUpperCase()} của FPTU English Club (FEC)!\n\nBe nice - Be kind - Be smart!\nBan Chủ nhiệm FPTU English Club (FEC)`
+                                  : `Xin chào ${app.fullName},\n\nCảm ơn bạn đã dành thời gian ứng tuyển vào FPTU English Club (FEC). Hẹn gặp lại bạn ở đợt tuyển tiếp theo!\n\nTrân trọng,\nFPTU English Club (FEC)`
+                              )}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                              className="fec-btn-secondary"
+                              style={{ padding: "0.35rem 0.65rem", fontSize: "0.78rem" }}
+                            >
+                              <Mail size={13} /> Gửi mail
+                            </a>
                           )}
                         </td>
                       </tr>
@@ -705,32 +767,60 @@ export default function AdminConsole() {
               </div>
             </div>
 
-            {emailLogs.length > 0 && (
-              <div className="fec-card">
-                <h3 style={{ fontSize: "1rem", fontWeight: 800, marginBottom: "0.75rem", display: "flex", alignItems: "center", gap: "0.4rem" }}>
-                  <Mail size={16} color="#dd2b2b" /> Nhật Ký Gửi Email Tự Động (SMTP / Preview)
-                </h3>
-                <div className="fec-table-wrap">
-                  <table className="fec-table">
-                    <thead>
-                      <tr>
-                        <th>Người nhận</th>
-                        <th>Tiêu đề</th>
-                        <th>Trạng thái</th>
-                      </tr>
-                    </thead>
-                    <tbody>
-                      {emailLogs.slice(0, 8).map((em) => (
-                        <tr key={em.id}>
-                          <td style={{ fontWeight: 700 }}>{em.recipient}</td>
-                          <td>{em.subject}</td>
-                          <td>
-                            <span className="fec-pill green">{em.status}</span>
-                          </td>
-                        </tr>
-                      ))}
-                    </tbody>
-                  </table>
+            {manualMailDraft && (
+              <div
+                className="fec-card"
+                style={{
+                  borderLeft: `4px solid ${manualMailDraft.kind === "APPROVED" ? "#059669" : "#6b7280"}`,
+                  background: manualMailDraft.kind === "APPROVED" ? "#f0fdf4" : "#f9fafb",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", marginBottom: "0.75rem", flexWrap: "wrap" }}>
+                  <h3 style={{ fontSize: "1rem", fontWeight: 800, display: "flex", alignItems: "center", gap: "0.45rem" }}>
+                    <Mail size={16} color={manualMailDraft.kind === "APPROVED" ? "#059669" : "#dd2b2b"} />
+                    Gửi Email Thông Báo Thủ Công — {manualMailDraft.recipientName}
+                  </h3>
+                  <button
+                    type="button"
+                    className="fec-btn-secondary"
+                    style={{ padding: "0.3rem 0.55rem", fontSize: "0.78rem" }}
+                    onClick={() => setManualMailDraft(null)}
+                  >
+                    <X size={14} /> Đóng
+                  </button>
+                </div>
+                <div style={{ fontSize: "0.84rem", color: "#374151", marginBottom: "0.6rem" }}>
+                  <div><strong>Người nhận:</strong> {manualMailDraft.recipientEmail}</div>
+                  <div><strong>Tiêu đề:</strong> {manualMailDraft.subject}</div>
+                </div>
+                <textarea
+                  className="fec-textarea"
+                  rows={6}
+                  readOnly
+                  value={manualMailDraft.body}
+                  style={{ background: "#ffffff", fontSize: "0.84rem", marginBottom: "0.85rem" }}
+                />
+                <div style={{ display: "flex", gap: "0.6rem", flexWrap: "wrap" }}>
+                  <a
+                    href={buildGmailComposeUrl(
+                      manualMailDraft.recipientEmail,
+                      manualMailDraft.subject,
+                      manualMailDraft.body
+                    )}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="fec-btn-emerald"
+                  >
+                    <Mail size={15} /> Mở Gmail gửi ngay
+                  </a>
+                  <button
+                    type="button"
+                    className="fec-btn-secondary"
+                    onClick={() => handleCopyManualMail(manualMailDraft)}
+                  >
+                    {copiedMail ? <Check size={15} color="#059669" /> : <Copy size={15} />}
+                    <span>{copiedMail ? "Đã copy nội dung!" : "Copy nội dung"}</span>
+                  </button>
                 </div>
               </div>
             )}

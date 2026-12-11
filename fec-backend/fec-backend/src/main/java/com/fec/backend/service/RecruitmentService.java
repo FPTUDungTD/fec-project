@@ -162,19 +162,7 @@ public class RecruitmentService {
                 .status("PENDING")
                 .build();
 
-        ClubApplication saved = applicationRepository.save(app);
-
-        String confirmSubject = "[FEC - FPTU English Club] Xác nhận đã nhận đơn ứng tuyển thành viên";
-        String confirmBody = "Xin chào " + saved.getFullName() + ",\n\n"
-                + "FPTU English Club (FEC) xác nhận đã nhận được đơn ứng tuyển của bạn!\n"
-                + "- Mã số sinh viên: " + saved.getStudentId() + "\n"
-                + "- Ban nguyện vọng: " + saved.getDepartment().toUpperCase(Locale.ROOT) + "\n\n"
-                + "Ban Chủ nhiệm sẽ xem xét hồ sơ và gửi email thông báo kết quả Vòng 1 cho bạn trong thời gian sớm nhất.\n\n"
-                + "Be nice - Be kind - Be smart!\n"
-                + "FPTU English Club (FEC)";
-        emailService.sendEmailAsync(saved.getEmail(), confirmSubject, confirmBody);
-
-        return saved;
+        return applicationRepository.save(app);
     }
 
     public CvFilePayload loadCvFile(String fileName) {
@@ -291,26 +279,25 @@ public class RecruitmentService {
         body.append("Chúc mừng bạn đã vượt qua vòng tuyển chọn và chính thức gia nhập Ban ")
                 .append(app.getDepartment().toUpperCase()).append(" của FPTU English Club (FEC)!\n\n");
         if (newlyCreated) {
-            body.append("Hệ thống đã tự động khởi tạo tài khoản Thành viên (Role: MEMBER) cho bạn:\n");
+            body.append("Hệ thống đã khởi tạo tài khoản Thành viên (Role: MEMBER) cho bạn:\n");
             body.append("- Email đăng nhập: ").append(memberUser.getEmail()).append("\n");
             body.append("- Mật khẩu tạm thời: ").append(tempPassword).append("\n");
-            body.append("- Link kích hoạt & đổi mật khẩu: ")
-                    .append(frontendUrl).append("/login?activate=").append(memberUser.getActivationToken()).append("\n\n");
+            body.append("- Link đăng nhập: ").append(frontendUrl).append("/login\n\n");
         } else {
             body.append("Tài khoản ").append(memberUser.getEmail())
-                    .append(" của bạn đã được tự động nâng cấp lên vai trò Thành viên chính thức (Role: MEMBER).\n");
+                    .append(" của bạn đã được nâng cấp lên vai trò Thành viên chính thức (Role: MEMBER).\n");
             body.append("Đăng nhập ngay tại: ").append(frontendUrl).append("/login\n\n");
         }
         body.append("Be nice - Be kind - Be smart!\nBan Chủ nhiệm FPTU English Club (FEC)");
-
-        emailService.sendEmailAsync(app.getEmail(), subject, body.toString());
 
         Map<String, Object> result = new LinkedHashMap<>();
         result.put("application", app);
         result.put("user", authService.toUserDto(memberUser));
         result.put("newlyCreatedAccount", newlyCreated);
-        result.put("temporaryPassword", tempPassword); // Returned to Admin UI so admin can verify/copy even without SMTP
-        result.put("emailStatus", "QUEUED_ASYNC");
+        result.put("temporaryPassword", tempPassword);
+        result.put("emailStatus", "MANUAL");
+        result.put("manualEmailSubject", subject);
+        result.put("manualEmailBody", body.toString());
         return result;
     }
 
@@ -323,17 +310,7 @@ public class RecruitmentService {
         app.setReviewNote(reviewNote != null && !reviewNote.isBlank() ? reviewNote : "Hẹn gặp lại bạn ở mùa tuyển quân tiếp theo!");
         app.setReviewedBy(adminUser.getEmail());
         app.setReviewedAt(LocalDateTime.now());
-        app = applicationRepository.save(app);
-
-        String subject = "[FEC - FPTU English Club] Thông báo kết quả ứng tuyển thành viên";
-        String body = "Xin chào " + app.getFullName() + ",\n\n"
-                + "Cảm ơn bạn đã dành thời gian ứng tuyển vào FPTU English Club (FEC).\n"
-                + "Rất tiếc trong đợt tuyển lần này chúng mình chưa thể đồng hành cùng bạn.\n"
-                + "Ghi chú từ Ban Tuyển sinh: " + app.getReviewNote() + "\n\n"
-                + "Bạn vẫn luôn được chào đón tham gia các buổi Weekly ESC và Workshop công khai của FEC!\n"
-                + "Trân trọng,\nFPTU English Club";
-        emailService.sendEmailAsync(app.getEmail(), subject, body);
-        return app;
+        return applicationRepository.save(app);
     }
 
     public List<Map<String, Object>> getAllUsers() {
