@@ -7,16 +7,16 @@ import "./subnav.css";
 
 export default function SubNav() {
   const pathname = usePathname();
-  const { t, locale } = useLanguage();
+  const { t } = useLanguage();
 
   const navItems = [
     { name: t.subnav.home, href: "/" },
     { name: t.subnav.event, href: "/event" },
     { name: t.subnav.activity, href: "/activity" },
     { name: t.subnav.material, href: "/material" },
-    { name: locale === "vi" ? "Luyện tập" : "Quiz", href: "/practice" },
-    { name: locale === "vi" ? "Gia sư AI" : "AI Tutor", href: "/tutor" },
-    { name: locale === "vi" ? "Chứng chỉ" : "Verify", href: "/verify" },
+    { name: t.subnav.practice, href: "/practice" },
+    { name: t.subnav.tutor, href: "/tutor" },
+    { name: t.subnav.verify, href: "/verify" },
     { name: t.subnav.about, href: "/about" },
   ];
 

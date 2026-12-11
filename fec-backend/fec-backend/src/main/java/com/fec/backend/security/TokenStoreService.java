@@ -70,5 +70,52 @@ public class TokenStoreService {
         }
     }
 
+    public void savePasswordResetCode(String email, String code, long ttlMillis) {
+        String key = "fec:pwdreset:" + email.toLowerCase();
+        if (redisTemplate != null) {
+            try {
+                redisTemplate.opsForValue().set(key, code, Duration.ofMillis(ttlMillis));
+                return;
+            } catch (Exception ex) {
+                log.debug("Redis unavailable, falling back to in-memory reset store: {}", ex.getMessage());
+            }
+        }
+        fallbackStore.put(key, new LocalEntry(code, System.currentTimeMillis() + ttlMillis));
+    }
+
+    public boolean validatePasswordResetCode(String email, String code) {
+        if (email == null || code == null || code.isBlank()) return false;
+        String key = "fec:pwdreset:" + email.toLowerCase();
+        if (redisTemplate != null) {
+            try {
+                String stored = redisTemplate.opsForValue().get(key);
+                if (stored != null) {
+                    return stored.equals(code.trim());
+                }
+            } catch (Exception ex) {
+                log.debug("Redis unavailable on reset validate, checking in-memory store: {}", ex.getMessage());
+            }
+        }
+        LocalEntry entry = fallbackStore.get(key);
+        if (entry == null) return false;
+        if (System.currentTimeMillis() > entry.expiresAt) {
+            fallbackStore.remove(key);
+            return false;
+        }
+        return entry.token.equals(code.trim());
+    }
+
+    public void revokePasswordResetCode(String email) {
+        String key = "fec:pwdreset:" + email.toLowerCase();
+        fallbackStore.remove(key);
+        if (redisTemplate != null) {
+            try {
+                redisTemplate.delete(key);
+            } catch (Exception ex) {
+                log.debug("Redis unavailable on reset revoke: {}", ex.getMessage());
+            }
+        }
+    }
+
     private record LocalEntry(String token, long expiresAt) {}
 }

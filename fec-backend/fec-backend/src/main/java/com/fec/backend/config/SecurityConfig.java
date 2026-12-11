@@ -68,7 +68,14 @@ public class SecurityConfig {
                 // Health check for Render / Railway / load balancers
                 .requestMatchers(HttpMethod.GET, "/", "/api/health").permitAll()
                 // Public Auth endpoints
-                .requestMatchers("/api/auth/register", "/api/auth/login", "/api/auth/refresh", "/api/auth/activate").permitAll()
+                .requestMatchers(
+                        "/api/auth/register",
+                        "/api/auth/login",
+                        "/api/auth/refresh",
+                        "/api/auth/activate",
+                        "/api/auth/forgot-password",
+                        "/api/auth/reset-password"
+                ).permitAll()
                 // Public Landing / Settings / Apply / Verify / Events / Materials / Quizzes browse
                 .requestMatchers(HttpMethod.GET, "/api/settings/public").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/applications").permitAll()

@@ -2,6 +2,7 @@
 
 import React, { useEffect, useRef, useState } from "react";
 import { apiFetch } from "@/lib/api";
+import { useLanguage } from "@/context/LanguageContext";
 import { Camera, CameraOff, CheckCircle2, AlertTriangle, XCircle, QrCode } from "lucide-react";
 
 interface CheckinLog {
@@ -15,6 +16,8 @@ interface CheckinLog {
 }
 
 export default function QrScannerPanel({ onCheckinSuccess }: { onCheckinSuccess?: () => void }) {
+  const { locale } = useLanguage();
+  const vi = locale === "vi";
   const [cameraActive, setCameraActive] = useState(false);
   const [manualCode, setManualCode] = useState("");
   const [submitting, setSubmitting] = useState(false);
@@ -133,15 +136,15 @@ export default function QrScannerPanel({ onCheckinSuccess }: { onCheckinSuccess?
       <div className="fec-card" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
         <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.5rem" }}>
           <h3 style={{ fontSize: "1.1rem", fontWeight: 800, display: "flex", alignItems: "center", gap: "0.45rem" }}>
-            <QrCode size={18} color="#dd2b2b" /> Camera Quét QR (html5-qrcode)
+            <QrCode size={18} color="#dd2b2b" /> {vi ? "Quét mã QR" : "QR Scanner"}
           </h3>
           {cameraActive ? (
             <button type="button" className="fec-btn-secondary" onClick={stopCamera}>
-              <CameraOff size={15} /> Tắt Camera
+              <CameraOff size={15} /> {vi ? "Tắt camera" : "Stop camera"}
             </button>
           ) : (
             <button type="button" className="fec-btn-primary" onClick={startCamera}>
-              <Camera size={15} /> Bật Camera Quét QR
+              <Camera size={15} /> {vi ? "Bật camera" : "Start camera"}
             </button>
           )}
         </div>
@@ -159,9 +162,14 @@ export default function QrScannerPanel({ onCheckinSuccess }: { onCheckinSuccess?
             justifyContent: "center",
             color: "#9ca3af",
             fontSize: "0.88rem",
+            padding: "1rem",
+            textAlign: "center",
           }}
         >
-          {!cameraActive && "Bấm 'Bật Camera Quét QR' để quét trực tiếp vé QR của thành viên"}
+          {!cameraActive &&
+            (vi
+              ? "Bấm 'Bật camera' để quét vé QR của thành viên."
+              : "Click 'Start camera' to scan attendee QR tickets.")}
         </div>
 
         <form
@@ -175,7 +183,7 @@ export default function QrScannerPanel({ onCheckinSuccess }: { onCheckinSuccess?
           <input
             type="text"
             className="fec-input"
-            placeholder="Hoặc dán mã vé UUID v4 để check-in nhanh..."
+            placeholder={vi ? "Hoặc dán mã vé để check-in..." : "Or paste ticket code to check in..."}
             value={manualCode}
             onChange={(e) => setManualCode(e.target.value)}
           />
@@ -187,12 +195,13 @@ export default function QrScannerPanel({ onCheckinSuccess }: { onCheckinSuccess?
 
       <div className="fec-card">
         <h3 style={{ fontSize: "1.1rem", fontWeight: 800, marginBottom: "1rem" }}>
-          Nhật Ký Check-in Thời Gian Thực (Idempotent)
+          {vi ? "Lịch sử check-in" : "Check-in log"}
         </h3>
         {logs.length === 0 ? (
           <p style={{ color: "#6b7280", fontSize: "0.9rem" }}>
-            Chưa có lượt quét nào trong phiên làm việc này. Hệ thống đảm bảo tính Idempotent: quét
-            lại cùng một mã vé sẽ cảnh báo an toàn mà không ghi đè dữ liệu.
+            {vi
+              ? "Chưa có lượt quét nào trong phiên này."
+              : "No scans recorded in this session yet."}
           </p>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: "0.65rem", maxHeight: 400, overflowY: "auto" }}>

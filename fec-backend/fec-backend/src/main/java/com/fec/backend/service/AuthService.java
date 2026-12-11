@@ -1,6 +1,7 @@
 package com.fec.backend.service;
 
 import com.fec.backend.exception.ApiException;
+import com.fec.backend.model.EmailDispatchLog;
 import com.fec.backend.model.User;
 import com.fec.backend.repository.UserRepository;
 import com.fec.backend.security.JwtService;
@@ -19,6 +20,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
+import java.security.SecureRandom;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -30,12 +32,15 @@ import java.util.UUID;
 public class AuthService {
 
     private static final long MAX_AVATAR_BYTES = 5L * 1024 * 1024;
+    private static final long PASSWORD_RESET_TTL_MS = 15L * 60 * 1000;
+    private static final SecureRandom SECURE_RANDOM = new SecureRandom();
     private static final Set<String> ALLOWED_AVATAR_EXTS = Set.of("png", "jpg", "jpeg", "jfif", "webp", "gif", "bmp", "avif");
 
     private final UserRepository userRepository;
     private final PasswordEncoder passwordEncoder;
     private final JwtService jwtService;
     private final TokenStoreService tokenStoreService;
+    private final EmailService emailService;
 
     @Value("${fec.storage.dir:storage}")
     private String storageDir;
@@ -115,6 +120,64 @@ public class AuthService {
         if (user != null) {
             tokenStoreService.revokeRefreshToken(user.getEmail());
         }
+    }
+
+    public Map<String, Object> requestPasswordReset(String email) {
+        if (email == null || email.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Vui lòng nhập địa chỉ email.");
+        }
+        String cleanEmail = email.trim().toLowerCase(Locale.ROOT);
+        User user = userRepository.findByEmailIgnoreCase(cleanEmail)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy tài khoản với email này."));
+
+        if (!user.isState()) {
+            throw new ApiException(HttpStatus.FORBIDDEN, "Tài khoản đang bị khóa. Vui lòng liên hệ quản trị viên.");
+        }
+
+        String code = String.format("%06d", SECURE_RANDOM.nextInt(1_000_000));
+        tokenStoreService.savePasswordResetCode(cleanEmail, code, PASSWORD_RESET_TTL_MS);
+
+        String subject = "[FEC] Mã xác thực đặt lại mật khẩu";
+        String body = String.format(
+                "Xin chào %s,\n\nMã xác thực đặt lại mật khẩu của bạn là: %s\nMã có hiệu lực trong 15 phút.\n\nNếu bạn không yêu cầu đặt lại mật khẩu, hãy bỏ qua email này.\n\nFPTU English Club (FEC)",
+                user.getFullName() != null ? user.getFullName() : user.getUsername(),
+                code
+        );
+        EmailDispatchLog dispatch = emailService.sendEmailSync(cleanEmail, subject, body);
+
+        Map<String, Object> res = new LinkedHashMap<>();
+        res.put("message", "Mã xác thực đã được gửi tới email của bạn.");
+        res.put("email", cleanEmail);
+        res.put("sentViaSmtp", dispatch.isSentViaSmtp());
+        if (!dispatch.isSentViaSmtp()) {
+            res.put("devPreviewCode", code);
+        }
+        return res;
+    }
+
+    @Transactional
+    public Map<String, Object> resetPassword(String email, String code, String newPassword) {
+        if (email == null || email.isBlank() || code == null || code.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Vui lòng nhập email và mã xác thực.");
+        }
+        if (newPassword == null || newPassword.length() < 8) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Mật khẩu mới phải có ít nhất 8 ký tự.");
+        }
+        String cleanEmail = email.trim().toLowerCase(Locale.ROOT);
+        if (!tokenStoreService.validatePasswordResetCode(cleanEmail, code)) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Mã xác thực không đúng hoặc đã hết hạn.");
+        }
+
+        User user = userRepository.findByEmailIgnoreCase(cleanEmail)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy tài khoản."));
+
+        user.setPassword(passwordEncoder.encode(newPassword));
+        userRepository.save(user);
+
+        tokenStoreService.revokePasswordResetCode(cleanEmail);
+        tokenStoreService.revokeRefreshToken(cleanEmail);
+
+        return Map.of("message", "Đặt lại mật khẩu thành công. Bạn có thể đăng nhập bằng mật khẩu mới.");
     }
 
     @Transactional

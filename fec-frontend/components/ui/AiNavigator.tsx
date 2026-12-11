@@ -84,6 +84,11 @@ export default function AiNavigator() {
 
   const vi = locale === "vi";
 
+  const hiddenRoutes = ["/login", "/register", "/forgot-password", "/reset-password", "/tutor", "/admin"];
+  const isHiddenRoute = hiddenRoutes.some(
+    (route) => pathname === route || pathname?.startsWith(`${route}/`)
+  );
+
   const quickPrompts = useMemo(() => {
     if (isStaff) {
       return vi
@@ -127,8 +132,8 @@ export default function AiNavigator() {
   const greetingMessage = useMemo<ChatItem>(() => {
     const name = user?.fullName || user?.username;
     const content = vi
-      ? `Xin chào${name ? ` ${name}` : ""}! Mình là **Trợ lý AI Điều hướng FEC** (Gemini API). Bạn chỉ cần nhắn nơi muốn đến (VD: *"mở trang sự kiện"*, *"luyện quiz"*, *"xem chứng chỉ"*), mình sẽ dẫn bạn tới ngay!`
-      : `Hi${name ? ` ${name}` : ""}! I'm the **FEC AI Navigation Assistant** powered by Gemini API. Tell me where you want to go (e.g., *"open events"*, *"practice quiz"*, *"verify certificate"*) and I'll take you right there!`;
+      ? `Chào${name ? ` ${name}` : ""}! Bạn muốn đi đến mục nào? Nhắn ví dụ *"sự kiện"*, *"luyện tập"* hoặc *"chứng chỉ"*.`
+      : `Hi${name ? ` ${name}` : ""}! Where would you like to go? Try *"events"*, *"practice"*, or *"verify"*.`;
 
     return {
       id: "welcome",
@@ -270,6 +275,10 @@ export default function AiNavigator() {
     });
   };
 
+  if (isHiddenRoute) {
+    return null;
+  }
+
   return (
     <div className="ai-nav-root">
       {open ? (
@@ -286,16 +295,18 @@ export default function AiNavigator() {
               </div>
               <div>
                 <div className="ai-nav-title">
-                  {vi ? "Trợ lý Điều hướng AI" : "FEC AI Navigator"}
+                  {vi ? "Trợ lý điều hướng" : "Navigation Guide"}
                 </div>
                 <div className="ai-nav-subtitle">
                   <span className="ai-nav-dot" />
                   <span>
                     {activeProvider === "GEMINI"
-                      ? "Gemini API • Online"
+                      ? vi
+                        ? "Trực tuyến"
+                        : "Online"
                       : vi
-                        ? "Gemini AI • Điều hướng thông minh"
-                        : "Gemini AI • Smart Navigation"}
+                        ? "Sẵn sàng hỗ trợ"
+                        : "Ready to help"}
                   </span>
                 </div>
               </div>
@@ -448,13 +459,12 @@ export default function AiNavigator() {
           type="button"
           className="ai-nav-fab"
           onClick={() => setOpen(true)}
-          aria-label={vi ? "Mở Trợ lý AI điều hướng" : "Open AI Navigation Assistant"}
+          aria-label={vi ? "Mở trợ lý điều hướng" : "Open navigation guide"}
         >
           <span className="ai-nav-fab-icon">
-            <Compass size={17} strokeWidth={2.3} />
+            <Compass size={17} strokeWidth={2.2} />
           </span>
-          <span className="ai-nav-fab-text">{vi ? "Trợ lý AI" : "AI Guide"}</span>
-          <span className="ai-nav-fab-badge">Gemini</span>
+          <span className="ai-nav-fab-text">{vi ? "Trợ lý" : "Guide"}</span>
         </button>
       )}
     </div>

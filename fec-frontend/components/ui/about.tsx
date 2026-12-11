@@ -54,7 +54,6 @@ export default function About() {
     <section className="about-page">
       {/* Header Banner */}
       <div className="about-header">
-        <span className="about-badge">{t.about.badge}</span>
         <h1 className="about-title">
           {t.about.title} <br />
           <span className="highlight-text">{t.about.titleHighlight}</span>
@@ -107,7 +106,6 @@ export default function About() {
         {/* 4 Ban Chuyên Trách kèm hình ảnh thực tế */}
         <div className="about-section-block">
           <div className="block-header">
-            <span className="block-badge">Our Structure</span>
             <h2 className="section-title">{t.about.departmentsTitle}</h2>
             <p className="section-desc">{t.about.departmentsDesc}</p>
           </div>
@@ -139,7 +137,7 @@ export default function About() {
                   <p className="dept-desc-text">{dept.desc}</p>
 
                   <div className="dept-key-roles">
-                    <h4 className="roles-heading">Nhiệm vụ & Điểm nhấn chính:</h4>
+                    <h4 className="roles-heading">{t.about.rolesHeading}</h4>
                     <ul className="roles-list">
                       {dept.highlights.map((item, i) => (
                         <li key={i}>

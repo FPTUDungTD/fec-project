@@ -4,9 +4,12 @@ import React, { useState, useEffect, useRef } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { useLanguage } from "@/context/LanguageContext";
 import { apiFetch, DeepLinkItem } from "@/lib/api";
 import {
   Clock,
+  FileText,
+  Target,
   Play,
   CheckCircle2,
   XCircle,
@@ -79,6 +82,8 @@ interface QuizSubmitResult {
 
 export default function PracticeView() {
   const { user } = useAuth();
+  const { locale } = useLanguage();
+  const vi = locale === "vi";
   const router = useRouter();
 
   const [quizzes, setQuizzes] = useState<QuizSummary[]>([]);
@@ -124,7 +129,9 @@ export default function PracticeView() {
       setActiveQuiz(null);
       await loadQuizzes();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thể nộp bài.");
+      setError(
+        err instanceof Error ? err.message : vi ? "Không thể nộp bài." : "Could not submit quiz."
+      );
     } finally {
       setSubmitting(false);
     }
@@ -157,7 +164,9 @@ export default function PracticeView() {
       setSecondsLeft(detail.durationMinutes * 60);
       startedAtRef.current = Date.now();
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thể mở đề thi.");
+      setError(
+        err instanceof Error ? err.message : vi ? "Không thể mở đề thi." : "Could not load quiz."
+      );
     }
   };
 
@@ -171,14 +180,21 @@ export default function PracticeView() {
     <section className="fec-section">
       <div className="fec-container">
         <div className="fec-page-header">
-          <span className="fec-badge">Luyện Tập Tiếng Anh Tương Tác</span>
           <h1 className="fec-title">
-            Ngân Hàng Đề Quiz & <span className="accent">Chấm Điểm AI Tự Động</span>
+            {vi ? (
+              <>
+                Luyện tập <span className="accent">Quiz</span>
+              </>
+            ) : (
+              <>
+                Quiz <span className="accent">Practice</span>
+              </>
+            )}
           </h1>
           <p className="fec-subtitle">
-            Làm bài trắc nghiệm & tự luận có đồng hồ đếm ngược thời gian thực, nhận phân tích đáp
-            án đúng/sai, phản hồi AI chi tiết và đường dẫn điều hướng trực tiếp đến tài liệu ôn
-            tập bù đắp.
+            {vi
+              ? "Bài tập trắc nghiệm và viết ngắn có chấm điểm, giải thích và gợi ý ôn tập."
+              : "Timed multiple-choice and short writing quizzes with instant grading and review links."}
           </p>
         </div>
 
@@ -237,10 +253,16 @@ export default function PracticeView() {
                 >
                   <div style={{ display: "flex", justifyContent: "space-between", gap: "0.5rem", marginBottom: "0.6rem" }}>
                     <span style={{ fontWeight: 800, color: "#dd2b2b", fontSize: "0.88rem" }}>
-                      Câu {idx + 1} / {activeQuiz.questions.length}
+                      {vi ? `Câu ${idx + 1}` : `Question ${idx + 1}`} / {activeQuiz.questions.length}
                     </span>
                     <span className={`fec-pill ${q.questionType === "ESSAY" ? "amber" : "blue"}`}>
-                      {q.questionType === "ESSAY" ? "Tự luận • AI Chấm" : "Trắc nghiệm"}
+                      {q.questionType === "ESSAY"
+                        ? vi
+                          ? "Tự luận"
+                          : "Essay"
+                        : vi
+                          ? "Trắc nghiệm"
+                          : "Multiple choice"}
                     </span>
                   </div>
                   <p style={{ fontWeight: 700, fontSize: "1rem", color: "#111827", marginBottom: "1rem" }}>
@@ -251,7 +273,11 @@ export default function PracticeView() {
                     <textarea
                       className="fec-textarea"
                       rows={5}
-                      placeholder="Nhập câu trả lời tiếng Anh của bạn tại đây (tối thiểu 40 từ để AI đánh giá Band IELTS & chỉ ra lỗi cần cải thiện)..."
+                      placeholder={
+                        vi
+                          ? "Nhập câu trả lời tiếng Anh của bạn (tối thiểu 40 từ)..."
+                          : "Write your English response here (minimum 40 words)..."
+                      }
                       value={answers[String(q.id)] || ""}
                       onChange={(e) =>
                         setAnswers((prev) => ({ ...prev, [String(q.id)]: e.target.value }))
@@ -303,7 +329,7 @@ export default function PracticeView() {
                 className="fec-btn-secondary"
                 onClick={() => setActiveQuiz(null)}
               >
-                Hủy làm bài
+                {vi ? "Hủy" : "Cancel"}
               </button>
               <button
                 type="button"
@@ -312,7 +338,15 @@ export default function PracticeView() {
                 onClick={() => handleSubmitQuiz()}
               >
                 <CheckCircle2 size={17} />
-                <span>{submitting ? "Đang chấm điểm & phân tích AI..." : "Nộp Bài & Xem Kết Quả"}</span>
+                <span>
+                  {submitting
+                    ? vi
+                      ? "Đang chấm bài..."
+                      : "Grading..."
+                    : vi
+                      ? "Nộp bài"
+                      : "Submit"}
+                </span>
               </button>
             </div>
           </div>
@@ -323,7 +357,7 @@ export default function PracticeView() {
           <div style={{ maxWidth: 920, margin: "0 auto", display: "flex", flexDirection: "column", gap: "1.5rem" }}>
             <div className="fec-card" style={{ padding: "2rem", textAlign: "center" }}>
               <span className={`fec-pill ${result.passed ? "green" : "red"}`}>
-                {result.passed ? "ĐẠT YÊU CẦU (PASSED)" : "CẦN ÔN TẬP THÊM"}
+                {result.passed ? (vi ? "Đạt" : "Passed") : vi ? "Cần ôn thêm" : "Needs review"}
               </span>
               <h2 style={{ fontSize: "1.7rem", fontWeight: 900, margin: "0.65rem 0 0.3rem" }}>
                 {result.quizTitle}
@@ -332,8 +366,11 @@ export default function PracticeView() {
                 {result.score}%
               </div>
               <p style={{ color: "#4b5563", marginBottom: "1rem" }}>
-                Đúng <strong>{result.correctCount}/{result.totalQuestions}</strong> câu • Thời gian:{" "}
-                <strong>{formatTimer(result.timeSpentSeconds)}</strong>
+                {vi ? "Đúng" : "Correct"}{" "}
+                <strong>
+                  {result.correctCount}/{result.totalQuestions}
+                </strong>{" "}
+                • {vi ? "Thời gian" : "Time"}: <strong>{formatTimer(result.timeSpentSeconds)}</strong>
               </p>
 
               <div
@@ -347,7 +384,7 @@ export default function PracticeView() {
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: "0.45rem", fontWeight: 800, color: "#dd2b2b", marginBottom: "0.4rem" }}>
-                  <Sparkles size={16} /> Nhận xét & Phân tích từ AI Coach
+                  <Sparkles size={16} /> {vi ? "Nhận xét" : "Feedback"}
                 </div>
                 <div className="fec-study-content" style={{ fontSize: "0.92rem" }}>
                   {result.aiFeedback}
@@ -357,7 +394,8 @@ export default function PracticeView() {
               {result.deepLinks.length > 0 && (
                 <div style={{ textAlign: "left", marginBottom: "1.25rem" }}>
                   <h3 style={{ fontSize: "1rem", fontWeight: 800, marginBottom: "0.65rem", display: "flex", alignItems: "center", gap: "0.45rem" }}>
-                    <AlertTriangle size={17} color="#d97706" /> Điều hướng Thông minh: Tài liệu cần ôn lại ngay
+                    <AlertTriangle size={17} color="#d97706" />{" "}
+                    {vi ? "Tài liệu nên ôn lại" : "Recommended review"}
                   </h3>
                   <div style={{ display: "grid", gap: "0.6rem" }}>
                     {result.deepLinks.map((dl) => (
@@ -379,17 +417,17 @@ export default function PracticeView() {
                   className="fec-btn-primary"
                   onClick={() => startQuiz(result.quizId)}
                 >
-                  <RotateCcw size={16} /> Làm lại đề này
+                  <RotateCcw size={16} /> {vi ? "Làm lại" : "Retake"}
                 </button>
                 <button
                   type="button"
                   className="fec-btn-secondary"
                   onClick={() => setResult(null)}
                 >
-                  Chọn đề khác
+                  {vi ? "Chọn đề khác" : "All quizzes"}
                 </button>
                 <Link href="/dashboard" className="fec-btn-secondary">
-                  Xem Sổ điểm & Tiến độ
+                  {vi ? "Xem tiến độ" : "View progress"}
                 </Link>
               </div>
             </div>
@@ -397,7 +435,7 @@ export default function PracticeView() {
             {/* Detailed Question Breakdown */}
             <div className="fec-card">
               <h3 style={{ fontSize: "1.15rem", fontWeight: 800, marginBottom: "1rem" }}>
-                Phân tích chi tiết từng câu hỏi
+                {vi ? "Chi tiết từng câu" : "Question breakdown"}
               </h3>
               <div style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
                 {result.breakdown.map((b, idx) => (
@@ -417,17 +455,22 @@ export default function PracticeView() {
                         <XCircle size={18} color="#dc2626" />
                       )}
                       <span>
-                        Câu {idx + 1}: {b.prompt}
+                        {vi ? `Câu ${idx + 1}` : `Q${idx + 1}`}: {b.prompt}
                       </span>
                     </div>
                     <p style={{ fontSize: "0.88rem", color: "#374151" }}>
-                      <strong>Câu trả lời của bạn:</strong> {b.userAnswer || "(Bỏ trống)"}
-                      {b.correctOption ? `  |  Đáp án đúng: ${b.correctOption}` : ""}
-                      {b.estimatedBand ? `  |  Band ước lượng: ${b.estimatedBand}` : ""}
+                      <strong>{vi ? "Câu trả lời:" : "Your answer:"}</strong>{" "}
+                      {b.userAnswer || (vi ? "(Bỏ trống)" : "(Blank)")}
+                      {b.correctOption
+                        ? `  |  ${vi ? "Đáp án đúng:" : "Correct:"} ${b.correctOption}`
+                        : ""}
+                      {b.estimatedBand
+                        ? `  |  ${vi ? "Band ước lượng:" : "Est. band:"} ${b.estimatedBand}`
+                        : ""}
                     </p>
                     {b.explanation && (
                       <p style={{ fontSize: "0.86rem", color: "#4b5563", marginTop: "0.35rem" }}>
-                        <strong>Giải thích:</strong> {b.explanation}
+                        <strong>{vi ? "Giải thích:" : "Explanation:"}</strong> {b.explanation}
                       </p>
                     )}
                     {b.aiFeedback && (
@@ -448,7 +491,9 @@ export default function PracticeView() {
                           color: "#b91c1c",
                         }}
                       >
-                        <BookOpen size={14} /> Ôn lại ngay: {b.recommendedMaterial.title} →
+                        <BookOpen size={14} /> {vi ? "Ôn lại:" : "Review:"}{" "}
+                        {b.recommendedMaterial.title}
+                        <ArrowRight size={13} />
                       </Link>
                     )}
                   </div>
@@ -463,7 +508,7 @@ export default function PracticeView() {
           <>
             {loading ? (
               <div className="fec-card" style={{ textAlign: "center", padding: "3rem" }}>
-                Đang tải ngân hàng đề Quiz...
+                {vi ? "Đang tải danh sách bài tập..." : "Loading quizzes..."}
               </div>
             ) : (
               <div className="fec-grid-2">
@@ -479,21 +524,30 @@ export default function PracticeView() {
                       <span className="fec-pill gray">{q.level}</span>
                     </div>
 
-                    <h2 style={{ fontSize: "1.22rem", fontWeight: 800, color: "#111827" }}>
+                    <h2 style={{ fontSize: "1.2rem", fontWeight: 800, color: "#111827" }}>
                       {q.title}
                     </h2>
                     <p style={{ fontSize: "0.92rem", color: "#4b5563", flex: 1 }}>
                       {q.description}
                     </p>
 
-                    <div style={{ display: "flex", gap: "1rem", fontSize: "0.84rem", color: "#6b7280", flexWrap: "wrap" }}>
-                      <span>⏱ {q.durationMinutes} phút</span>
-                      <span>📝 {q.questionCount} câu hỏi</span>
-                      <span>🎯 Đạt: {q.passingScore}%</span>
+                    <div style={{ display: "flex", gap: "1rem", fontSize: "0.84rem", color: "#6b7280", flexWrap: "wrap", alignItems: "center" }}>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
+                        <Clock size={14} strokeWidth={2} />
+                        {q.durationMinutes} {vi ? "phút" : "min"}
+                      </span>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
+                        <FileText size={14} strokeWidth={2} />
+                        {q.questionCount} {vi ? "câu" : "questions"}
+                      </span>
+                      <span style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem" }}>
+                        <Target size={14} strokeWidth={2} />
+                        {vi ? "Đạt:" : "Pass:"} {q.passingScore}%
+                      </span>
                       {q.bestScore !== null && q.bestScore !== undefined && (
-                        <span style={{ color: "#059669", fontWeight: 700 }}>
-                          <Award size={14} style={{ display: "inline", marginRight: 3 }} />
-                          Điểm cao nhất: {q.bestScore}%
+                        <span style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", color: "#059669", fontWeight: 700 }}>
+                          <Award size={14} strokeWidth={2} />
+                          {vi ? "Cao nhất:" : "Best:"} {q.bestScore}%
                         </span>
                       )}
                     </div>
@@ -504,7 +558,15 @@ export default function PracticeView() {
                       onClick={() => startQuiz(q.id)}
                     >
                       <Play size={16} />
-                      <span>{user ? "Bắt Đầu Làm Bài" : "Đăng Nhập Để Làm Bài"}</span>
+                      <span>
+                        {user
+                          ? vi
+                            ? "Bắt đầu làm bài"
+                            : "Start quiz"
+                          : vi
+                            ? "Đăng nhập để làm bài"
+                            : "Log in to start"}
+                      </span>
                     </button>
                   </article>
                 ))}

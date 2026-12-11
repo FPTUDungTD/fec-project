@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useState, useRef, useEffect } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
@@ -14,13 +14,16 @@ import {
   LogOut,
   ShieldCheck,
   LayoutDashboard,
-  Sparkles,
+  ChevronDown,
+  User as UserIcon,
 } from "lucide-react";
 import LanguageSwitcher from "./LanguageSwitcher";
 import "./narbar.css";
 
 export default function Narbar() {
   const [mobileMenuOpen, setMobileMenuOpen] = useState<boolean>(false);
+  const [userMenuOpen, setUserMenuOpen] = useState<boolean>(false);
+  const userMenuRef = useRef<HTMLDivElement | null>(null);
   const { t, locale } = useLanguage();
   const { user, isClubMember, isStaff, recruitment, logout } = useAuth();
   const router = useRouter();
@@ -30,9 +33,28 @@ export default function Narbar() {
   const avatarSrc = resolveMediaUrl(user?.avatarUrl);
   const userInitial = ((user?.fullName || user?.username || "U").trim()[0] || "U").toUpperCase();
 
+  useEffect(() => {
+    if (!userMenuOpen) return;
+    const handleClickOutside = (e: MouseEvent) => {
+      if (userMenuRef.current && !userMenuRef.current.contains(e.target as Node)) {
+        setUserMenuOpen(false);
+      }
+    };
+    const handleKeyDown = (e: KeyboardEvent) => {
+      if (e.key === "Escape") setUserMenuOpen(false);
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    document.addEventListener("keydown", handleKeyDown);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+      document.removeEventListener("keydown", handleKeyDown);
+    };
+  }, [userMenuOpen]);
+
   const handleLogout = async () => {
-    await logout();
+    setUserMenuOpen(false);
     setMobileMenuOpen(false);
+    await logout();
     router.push("/");
   };
 
@@ -64,78 +86,95 @@ export default function Narbar() {
 
           {user ? (
             <div className="Header-user-actions">
-              <Link href="/dashboard" className="Button-dashboard" title="Tiến độ & Vé của tôi">
-                <LayoutDashboard size={15} strokeWidth={2.2} />
-                <span>{locale === "vi" ? "Tiến độ" : "Dashboard"}</span>
+              <Link href="/dashboard" className="Button-dashboard">
+                <LayoutDashboard size={15} strokeWidth={2.1} />
+                <span>{t.navbar.progress}</span>
               </Link>
 
-              {isStaff && (
-                <Link href="/admin" className="Button-admin-link">
-                  <ShieldCheck size={15} strokeWidth={2.2} />
-                  <span>Admin</span>
-                </Link>
-              )}
-
-              <Link
-                href="/dashboard"
-                className="Header-user-pill"
-                title={locale === "vi" ? "Chỉnh sửa hồ sơ & Avatar" : "Edit profile & avatar"}
-              >
-                {avatarSrc ? (
-                  <img
-                    src={avatarSrc}
-                    alt={user.fullName || user.username}
-                    style={{
-                      width: 24,
-                      height: 24,
-                      borderRadius: "50%",
-                      objectFit: "cover",
-                      border: "1px solid #fecaca",
-                      flexShrink: 0,
-                    }}
+              <div className="Header-user-menu" ref={userMenuRef}>
+                <button
+                  type="button"
+                  className={`Header-user-pill ${userMenuOpen ? "open" : ""}`}
+                  onClick={() => setUserMenuOpen((prev) => !prev)}
+                  aria-expanded={userMenuOpen}
+                  aria-haspopup="menu"
+                >
+                  {avatarSrc ? (
+                    <img
+                      src={avatarSrc}
+                      alt={user.fullName || user.username}
+                      className="Header-user-avatar-img"
+                    />
+                  ) : (
+                    <span className="Header-user-avatar-fallback">{userInitial}</span>
+                  )}
+                  <span className="Header-user-name">{user.fullName || user.username}</span>
+                  <ChevronDown
+                    size={14}
+                    strokeWidth={2.2}
+                    className={`Header-user-chevron ${userMenuOpen ? "rotated" : ""}`}
                   />
-                ) : (
-                  <span
-                    style={{
-                      width: 24,
-                      height: 24,
-                      borderRadius: "50%",
-                      background: "rgb(221, 43, 43)",
-                      color: "#ffffff",
-                      fontSize: "0.7rem",
-                      fontWeight: 800,
-                      display: "inline-flex",
-                      alignItems: "center",
-                      justifyContent: "center",
-                      flexShrink: 0,
-                    }}
-                  >
-                    {userInitial}
-                  </span>
-                )}
-                <span className="Header-user-name">{user.fullName || user.username}</span>
-                <span className={`Header-role-tag role-${user.role.toLowerCase()}`}>
-                  {user.role}
-                </span>
-              </Link>
+                </button>
 
-              <button
-                type="button"
-                className="Button-logout"
-                onClick={handleLogout}
-                title={locale === "vi" ? "Đăng xuất" : "Logout"}
-              >
-                <LogOut size={15} strokeWidth={2.2} />
-              </button>
+                {userMenuOpen && (
+                  <div className="Header-user-dropdown" role="menu">
+                    <div className="Header-dropdown-meta">
+                      <div className="Header-dropdown-fullname">
+                        {user.fullName || user.username}
+                      </div>
+                      <div className="Header-dropdown-email">{user.email}</div>
+                      <span className={`Header-role-tag role-${user.role.toLowerCase()}`}>
+                        {user.role}
+                      </span>
+                    </div>
+
+                    <div className="Header-dropdown-divider" />
+
+                    <Link
+                      href="/dashboard?edit=1"
+                      className="Header-dropdown-item"
+                      role="menuitem"
+                      onClick={() => setUserMenuOpen(false)}
+                    >
+                      <UserIcon size={15} strokeWidth={2} />
+                      <span>{t.navbar.profile}</span>
+                    </Link>
+
+                    {isStaff && (
+                      <Link
+                        href="/admin"
+                        className="Header-dropdown-item"
+                        role="menuitem"
+                        onClick={() => setUserMenuOpen(false)}
+                      >
+                        <ShieldCheck size={15} strokeWidth={2} />
+                        <span>{t.navbar.admin}</span>
+                      </Link>
+                    )}
+
+                    <div className="Header-dropdown-divider" />
+
+                    <button
+                      type="button"
+                      className="Header-dropdown-item danger"
+                      role="menuitem"
+                      onClick={handleLogout}
+                    >
+                      <LogOut size={15} strokeWidth={2} />
+                      <span>{t.navbar.logout}</span>
+                    </button>
+                  </div>
+                )}
+              </div>
             </div>
           ) : (
             <>
               <Link href="/login" className="Button-login">
-                <LogIn size={15} strokeWidth={2.2} />
+                <LogIn size={15} strokeWidth={2.1} />
                 <span>{t.navbar.login}</span>
               </Link>
               <Link href="/register" className="Button-signin">
-                <UserPlus size={15} strokeWidth={2.2} />
+                <UserPlus size={15} strokeWidth={2.1} />
                 <span>{t.navbar.signup}</span>
               </Link>
             </>
@@ -149,7 +188,15 @@ export default function Narbar() {
             type="button"
             className="mobile-hamburger-btn"
             onClick={() => setMobileMenuOpen(!mobileMenuOpen)}
-            aria-label={mobileMenuOpen ? "Đóng menu" : "Mở menu"}
+            aria-label={
+              mobileMenuOpen
+                ? locale === "vi"
+                  ? "Đóng menu"
+                  : "Close menu"
+                : locale === "vi"
+                  ? "Mở menu"
+                  : "Open menu"
+            }
             aria-expanded={mobileMenuOpen}
           >
             {mobileMenuOpen ? <X size={22} strokeWidth={2.2} /> : <Menu size={22} strokeWidth={2.2} />}
@@ -174,20 +221,24 @@ export default function Narbar() {
               {t.subnav.material}
             </Link>
             <Link href="/practice" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
-              {locale === "vi" ? "Luyện tập Quiz" : "Quiz Practice"}
+              {t.subnav.practice}
             </Link>
             <Link href="/tutor" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
-              <Sparkles size={14} style={{ display: "inline", marginRight: 6 }} />
-              {locale === "vi" ? "Gia sư AI 24/7" : "AI English Tutor"}
+              {t.subnav.tutor}
             </Link>
             <Link href="/verify" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
-              {locale === "vi" ? "Tra cứu chứng chỉ" : "Verify Certificate"}
+              {t.subnav.verify}
             </Link>
             <Link href="/about" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
               {t.subnav.about}
             </Link>
             {showApplyButton && isApplyOpen && (
-              <Link href="/apply" className="mobile-nav-link" style={{ color: "#059669" }} onClick={() => setMobileMenuOpen(false)}>
+              <Link
+                href="/apply"
+                className="mobile-nav-link"
+                style={{ color: "#dd2b2b" }}
+                onClick={() => setMobileMenuOpen(false)}
+              >
                 {t.navbar.applyNow}
               </Link>
             )}
@@ -197,20 +248,39 @@ export default function Narbar() {
             {user ? (
               <>
                 <Link
-                  href={isStaff ? "/admin" : "/dashboard"}
+                  href="/dashboard"
                   className="mobile-auth-btn signup-btn-primary"
                   onClick={() => setMobileMenuOpen(false)}
                 >
-                  <LayoutDashboard size={16} strokeWidth={2.2} />
-                  <span>{isStaff ? "Admin Console" : "Dashboard"}</span>
+                  <LayoutDashboard size={16} strokeWidth={2.1} />
+                  <span>{t.navbar.progress}</span>
                 </Link>
+                {isStaff ? (
+                  <Link
+                    href="/admin"
+                    className="mobile-auth-btn login-btn-subtle"
+                    onClick={() => setMobileMenuOpen(false)}
+                  >
+                    <ShieldCheck size={16} strokeWidth={2.1} />
+                    <span>{t.navbar.admin}</span>
+                  </Link>
+                ) : (
+                  <Link
+                    href="/dashboard?edit=1"
+                    className="mobile-auth-btn login-btn-subtle"
+                    onClick={() => setMobileMenuOpen(false)}
+                  >
+                    <UserIcon size={16} strokeWidth={2.1} />
+                    <span>{t.navbar.profile}</span>
+                  </Link>
+                )}
                 <button
                   type="button"
-                  className="mobile-auth-btn login-btn-subtle"
+                  className="mobile-auth-btn login-btn-subtle mobile-logout-full"
                   onClick={handleLogout}
                 >
-                  <LogOut size={16} strokeWidth={2.2} />
-                  <span>{locale === "vi" ? "Đăng xuất" : "Logout"}</span>
+                  <LogOut size={16} strokeWidth={2.1} />
+                  <span>{t.navbar.logout}</span>
                 </button>
               </>
             ) : (
@@ -220,7 +290,7 @@ export default function Narbar() {
                   className="mobile-auth-btn login-btn-subtle"
                   onClick={() => setMobileMenuOpen(false)}
                 >
-                  <LogIn size={16} strokeWidth={2.2} />
+                  <LogIn size={16} strokeWidth={2.1} />
                   <span>{t.navbar.login}</span>
                 </Link>
                 <Link
@@ -228,7 +298,7 @@ export default function Narbar() {
                   className="mobile-auth-btn signup-btn-primary"
                   onClick={() => setMobileMenuOpen(false)}
                 >
-                  <UserPlus size={16} strokeWidth={2.2} />
+                  <UserPlus size={16} strokeWidth={2.1} />
                   <span>{t.navbar.signup}</span>
                 </Link>
               </>

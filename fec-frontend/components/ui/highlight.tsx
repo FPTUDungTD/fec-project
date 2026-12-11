@@ -11,7 +11,6 @@ export default function Highlights() {
     <section className="stats-section">
       <div className="stats-container">
         <RevealOnScroll direction="up" className="stats-header">
-          <span className="stats-badge">{t.highlights.badge}</span>
           <h2 className="stats-title">
             {t.highlights.title}{" "}
             <span className="text-red">{t.highlights.titleHighlight}</span>

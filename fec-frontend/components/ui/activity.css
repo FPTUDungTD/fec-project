@@ -298,11 +298,22 @@
     padding: 0 1rem;
   }
   .activity-filters {
-    gap: 0.35rem;
+    flex-wrap: nowrap;
+    justify-content: flex-start;
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    scrollbar-width: none;
+    gap: 0.4rem;
+    padding-bottom: 0.25rem;
+  }
+  .activity-filters::-webkit-scrollbar {
+    display: none;
   }
   .filter-btn {
-    padding: 0.4rem 0.85rem;
+    padding: 0.42rem 0.85rem;
     font-size: 0.8rem;
+    white-space: nowrap;
+    flex-shrink: 0;
   }
   .activity-card {
     padding: 1.25rem;

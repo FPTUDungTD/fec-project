@@ -3,8 +3,10 @@
 import React, { useState, useId } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Eye, EyeOff, UserPlus } from "lucide-react";
+import { Eye, EyeOff, UserPlus, ArrowLeft } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useLanguage } from "@/context/LanguageContext";
+import LanguageSwitcher from "./LanguageSwitcher";
 import "./register.css";
 
 interface FormErrors {
@@ -19,6 +21,7 @@ interface FormErrors {
 export default function Register() {
   const router = useRouter();
   const { register } = useAuth();
+  const { t } = useLanguage();
   const [formData, setFormData] = useState({
     fullName: "",
     username: "",
@@ -50,7 +53,7 @@ export default function Register() {
   };
 
   const strength = getPasswordStrength(formData.password);
-  const strengthLabels = ["Rất yếu", "Yếu", "Trung bình", "Khá mạnh", "Rất an toàn"];
+  const strengthLabels = t.auth.strengthLabels;
   const strengthColors = ["#ef4444", "#f97316", "#eab308", "#3b82f6", "#22c55e"];
 
   const validateField = (name: string, value: string | boolean, currentForm = formData): string => {
@@ -59,7 +62,7 @@ export default function Register() {
     switch (name) {
       case "fullName":
         if (typeof value === "string" && !value.trim()) {
-          msg = "Vui lòng nhập họ và tên.";
+          msg = t.auth.errors.fullNameRequired;
         }
         break;
 
@@ -67,11 +70,11 @@ export default function Register() {
         if (typeof value === "string") {
           const val = value.trim();
           if (!val) {
-            msg = "Vui lòng nhập tên người dùng (username).";
+            msg = t.auth.errors.usernameRequired;
           } else if (val.length < 3) {
-            msg = "Username phải có ít nhất 3 ký tự.";
+            msg = t.auth.errors.usernameMin3;
           } else if (!/^[a-zA-Z0-9_]+$/.test(val)) {
-            msg = "Username chỉ gồm chữ, số và dấu gạch dưới (_).";
+            msg = t.auth.errors.usernamePattern;
           }
         }
         break;
@@ -81,9 +84,9 @@ export default function Register() {
           const emailTrimmed = value.trim();
           const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
           if (!emailTrimmed) {
-            msg = "Vui lòng nhập địa chỉ email.";
+            msg = t.auth.errors.emailRequired;
           } else if (!emailTrimmed.includes("@") || !emailRegex.test(emailTrimmed)) {
-            msg = "Email không đúng định dạng (ví dụ: name@fpt.edu.vn).";
+            msg = t.auth.errors.emailInvalid;
           }
         }
         break;
@@ -91,7 +94,7 @@ export default function Register() {
       case "password":
         if (typeof value === "string") {
           if (!value) {
-            msg = "Vui lòng nhập mật khẩu.";
+            msg = t.auth.errors.passwordRequired;
           } else {
             const isLongEnough = value.length >= 8;
             const hasLower = /[a-z]/.test(value);
@@ -100,7 +103,7 @@ export default function Register() {
             const hasSpecial = /[^A-Za-z0-9]/.test(value);
 
             if (!isLongEnough || !hasLower || !hasUpper || !hasDigit || !hasSpecial) {
-              msg = "Mật khẩu phải từ 8 ký tự, gồm chữ hoa, chữ thường, số và ký tự đặc biệt.";
+              msg = t.auth.errors.passwordPolicy;
             }
           }
         }
@@ -109,16 +112,16 @@ export default function Register() {
       case "confirmPassword":
         if (typeof value === "string") {
           if (!value) {
-            msg = "Vui lòng xác nhận mật khẩu.";
+            msg = t.auth.errors.confirmPasswordRequired;
           } else if (value !== currentForm.password) {
-            msg = "Mật khẩu xác nhận không khớp.";
+            msg = t.auth.errors.confirmPasswordMismatch;
           }
         }
         break;
 
       case "agreeTerms":
         if (!value) {
-          msg = "Bạn phải đồng ý với Điều khoản và Quy chế thành viên.";
+          msg = t.auth.errors.agreeTermsRequired;
         }
         break;
 
@@ -142,7 +145,8 @@ export default function Register() {
     }
 
     if (name === "password" && nextForm.confirmPassword) {
-      const confirmErr = nextForm.confirmPassword !== val ? "Mật khẩu xác nhận không khớp." : "";
+      const confirmErr =
+        nextForm.confirmPassword !== val ? t.auth.errors.confirmPasswordMismatch : "";
       setErrors((prev) => ({ ...prev, confirmPassword: confirmErr }));
     }
   };
@@ -182,11 +186,7 @@ export default function Register() {
       });
       router.push("/dashboard");
     } catch (err) {
-      setServerError(
-        err instanceof Error
-          ? err.message
-          : "Đã xảy ra lỗi trong quá trình đăng ký. Vui lòng thử lại!"
-      );
+      setServerError(err instanceof Error ? err.message : t.auth.errors.registerFailed);
     } finally {
       setIsLoading(false);
     }
@@ -195,10 +195,17 @@ export default function Register() {
   return (
     <div className="register-wrapper">
       <div className="register-card">
+        <div className="register-topbar">
+          <Link href="/" className="register-back-link">
+            <ArrowLeft size={15} strokeWidth={2.2} />
+            <span>{t.auth.back}</span>
+          </Link>
+          <LanguageSwitcher theme="light" />
+        </div>
+
         <header className="register-header">
-          <div className="badge">Welcome to FEC Family</div>
-          <h1>Create FEC Account</h1>
-          <p>Tài khoản tự đăng ký mặc định nhận vai trò GUEST và có thể đăng ký sự kiện, luyện Quiz & AI Tutor ngay!</p>
+          <h1>{t.auth.registerTitle}</h1>
+          <p>{t.auth.registerSubtitle}</p>
         </header>
 
         {serverError && <div className="register-alert error">{serverError}</div>}
@@ -206,12 +213,12 @@ export default function Register() {
         <form className="register-form" onSubmit={handleSubmit} noValidate>
           <div className="form-row">
             <div className="form-group">
-              <label htmlFor={fullNameId}>Full Name</label>
+              <label htmlFor={fullNameId}>{t.auth.fullNameLabel}</label>
               <input
                 id={fullNameId}
                 name="fullName"
                 type="text"
-                placeholder="Nguyễn Văn A"
+                placeholder={t.auth.fullNamePlaceholder}
                 value={formData.fullName}
                 onChange={handleChange}
                 onBlur={handleBlur}
@@ -222,12 +229,12 @@ export default function Register() {
             </div>
 
             <div className="form-group">
-              <label htmlFor={usernameId}>Username</label>
+              <label htmlFor={usernameId}>{t.auth.usernameLabel}</label>
               <input
                 id={usernameId}
                 name="username"
                 type="text"
-                placeholder="nguyenvana"
+                placeholder={t.auth.usernamePlaceholder}
                 value={formData.username}
                 onChange={handleChange}
                 onBlur={handleBlur}
@@ -239,12 +246,12 @@ export default function Register() {
           </div>
 
           <div className="form-group">
-            <label htmlFor={emailId}>Email Address</label>
+            <label htmlFor={emailId}>{t.auth.emailLabel}</label>
             <input
               id={emailId}
               name="email"
               type="email"
-              placeholder="example@fpt.edu.vn"
+              placeholder={t.auth.emailPlaceholder}
               value={formData.email}
               onChange={handleChange}
               onBlur={handleBlur}
@@ -255,13 +262,13 @@ export default function Register() {
           </div>
 
           <div className="form-group">
-            <label htmlFor={passwordId}>Password</label>
+            <label htmlFor={passwordId}>{t.auth.passwordLabel}</label>
             <div className="password-box">
               <input
                 id={passwordId}
                 name="password"
                 type={showPassword ? "text" : "password"}
-                placeholder="Tối thiểu 8 ký tự, gồm chữ hoa, thường, số, ký tự đặc biệt"
+                placeholder={t.auth.passwordHintPlaceholder}
                 value={formData.password}
                 onChange={handleChange}
                 onBlur={handleBlur}
@@ -272,7 +279,7 @@ export default function Register() {
                 type="button"
                 className="btn-toggle"
                 onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                aria-label={showPassword ? t.auth.hidePassword : t.auth.showPassword}
                 tabIndex={-1}
               >
                 {showPassword ? <EyeOff size={18} strokeWidth={2} /> : <Eye size={18} strokeWidth={2} />}
@@ -302,12 +309,12 @@ export default function Register() {
           </div>
 
           <div className="form-group">
-            <label htmlFor={confirmPasswordId}>Confirm Password</label>
+            <label htmlFor={confirmPasswordId}>{t.auth.confirmPasswordLabel}</label>
             <input
               id={confirmPasswordId}
               name="confirmPassword"
               type={showPassword ? "text" : "password"}
-              placeholder="Nhập lại mật khẩu"
+              placeholder={t.auth.confirmPasswordPlaceholder}
               value={formData.confirmPassword}
               onChange={handleChange}
               onBlur={handleBlur}
@@ -328,8 +335,8 @@ export default function Register() {
               onChange={handleChange}
             />
             <label htmlFor={agreeTermsId}>
-              Tôi đồng ý với <a href="#terms">Chính sách bảo mật</a> và{" "}
-              <a href="#rules">Quy chế thành viên</a>.
+              {t.auth.agreeTermsPrefix} <a href="#terms">{t.auth.privacyPolicy}</a> {t.auth.andText}{" "}
+              <a href="#rules">{t.auth.memberRules}</a>.
             </label>
           </div>
           {errors.agreeTerms && <span className="field-hint error">{errors.agreeTerms}</span>}
@@ -338,11 +345,11 @@ export default function Register() {
             {isLoading ? (
               <div className="spinner-wrapper">
                 <span className="spinner" />
-                <span>Đang tạo tài khoản...</span>
+                <span>{t.auth.signingUp}</span>
               </div>
             ) : (
               <div className="btn-submit-content">
-                <span>Sign Up Now</span>
+                <span>{t.auth.signUpBtn}</span>
                 <UserPlus size={18} strokeWidth={2.2} />
               </div>
             )}
@@ -350,7 +357,7 @@ export default function Register() {
         </form>
 
         <footer className="register-footer">
-          Already have an account? <Link href="/login">Log in here</Link>
+          {t.auth.haveAccount} <Link href="/login">{t.auth.loginLink}</Link>
         </footer>
       </div>
     </div>

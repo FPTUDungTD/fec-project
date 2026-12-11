@@ -4,11 +4,15 @@ import React from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { useLanguage } from "@/context/LanguageContext";
+import LanguageSwitcher from "@/components/ui/LanguageSwitcher";
 import { resolveMediaUrl } from "@/lib/api";
 import { ArrowLeft, LogOut, ShieldCheck } from "lucide-react";
 
 export default function AdminHeader() {
   const { user, recruitment, logout } = useAuth();
+  const { locale } = useLanguage();
+  const vi = locale === "vi";
   const router = useRouter();
   const avatarSrc = resolveMediaUrl(user?.avatarUrl);
   const userInitial = ((user?.fullName || user?.username || "A").trim()[0] || "A").toUpperCase();
@@ -57,21 +61,30 @@ export default function AdminHeader() {
           <div>
             <div style={{ fontWeight: 900, fontSize: "1.1rem", display: "flex", alignItems: "center", gap: "0.4rem" }}>
               <ShieldCheck size={18} />
-              <span>FEC Admin Operations Console</span>
+              <span>{vi ? "Quản trị FEC" : "FEC Admin"}</span>
             </div>
             <div style={{ fontSize: "0.78rem", opacity: 0.9 }}>
-              Cổng tuyển quân:{" "}
-              <strong>{recruitment.recruitmentOpen ? "ĐANG MỞ (ON)" : "ĐANG ĐÓNG (OFF)"}</strong>
+              {vi ? "Tuyển thành viên:" : "Recruitment:"}{" "}
+              <strong>
+                {recruitment.recruitmentOpen
+                  ? vi
+                    ? "Đang mở"
+                    : "Open"
+                  : vi
+                    ? "Đang đóng"
+                    : "Closed"}
+              </strong>
               {user ? ` • ${user.fullName || user.email} (${user.role})` : ""}
             </div>
           </div>
         </div>
 
-        <div style={{ display: "flex", alignItems: "center", gap: "0.65rem" }}>
+        <div style={{ display: "flex", alignItems: "center", gap: "0.65rem", flexWrap: "wrap" }}>
+          <LanguageSwitcher theme="dark" />
           {user && (
             <Link
-              href="/dashboard"
-              title="Hồ sơ cá nhân & Avatar"
+              href="/dashboard?edit=1"
+              title={vi ? "Hồ sơ cá nhân" : "Profile"}
               style={{
                 display: "inline-flex",
                 alignItems: "center",
@@ -114,7 +127,7 @@ export default function AdminHeader() {
                   {userInitial}
                 </span>
               )}
-              <span>Hồ sơ</span>
+              <span>{vi ? "Hồ sơ" : "Profile"}</span>
             </Link>
           )}
 
@@ -132,7 +145,7 @@ export default function AdminHeader() {
               fontWeight: 700,
             }}
           >
-            <ArrowLeft size={15} /> Website FEC
+            <ArrowLeft size={15} /> {vi ? "Trang chủ" : "Website"}
           </Link>
 
           {user && (
@@ -153,7 +166,7 @@ export default function AdminHeader() {
                 cursor: "pointer",
               }}
             >
-              <LogOut size={15} /> Đăng xuất
+              <LogOut size={15} /> {vi ? "Đăng xuất" : "Log out"}
             </button>
           )}
         </div>

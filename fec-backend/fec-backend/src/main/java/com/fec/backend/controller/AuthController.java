@@ -100,4 +100,18 @@ public class AuthController {
         }
         return ResponseEntity.ok(authService.activateAccount(token, newPassword));
     }
+
+    @PostMapping("/forgot-password")
+    public ResponseEntity<Map<String, Object>> forgotPassword(@RequestBody Map<String, String> req) {
+        return ResponseEntity.ok(authService.requestPasswordReset(req.get("email")));
+    }
+
+    @PostMapping("/reset-password")
+    public ResponseEntity<Map<String, Object>> resetPassword(@RequestBody Map<String, String> req) {
+        return ResponseEntity.ok(authService.resetPassword(
+                req.get("email"),
+                req.get("code"),
+                req.get("newPassword")
+        ));
+    }
 }

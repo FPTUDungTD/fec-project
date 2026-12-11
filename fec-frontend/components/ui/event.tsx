@@ -58,7 +58,8 @@ export default function Event() {
   const [selectedTicket, setSelectedTicket] = useState<EventTicketDto | null>(null);
   const [qrState, setQrState] = useState<{ code: string; url: string } | null>(null);
 
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
+  const vi = locale === "vi";
   const { user } = useAuth();
   const router = useRouter();
 
@@ -127,14 +128,16 @@ export default function Event() {
       });
       setFeedback({
         type: "success",
-        text: `Đăng ký thành công sự kiện "${evt.title}"! Mã vé QR của bạn đã sẵn sàng.`,
+        text: vi
+          ? `Đăng ký thành công "${evt.title}". Vé QR của bạn đã sẵn sàng.`
+          : `Registered for "${evt.title}". Your QR ticket is ready.`,
       });
       setSelectedTicket(ticket);
       await loadEvents();
     } catch (err) {
       setFeedback({
         type: "error",
-        text: err instanceof Error ? err.message : "Đăng ký thất bại.",
+        text: err instanceof Error ? err.message : vi ? "Đăng ký thất bại." : "Registration failed.",
       });
     } finally {
       setRegisteringId(null);
@@ -147,9 +150,11 @@ export default function Event() {
 
   const parseDateParts = (isoDate: string) => {
     const parts = (isoDate || "2026-12-01").split("-");
+    const monthNum = parseInt(parts[1] || "12", 10);
+    const enMonths = ["JAN", "FEB", "MAR", "APR", "MAY", "JUN", "JUL", "AUG", "SEP", "OCT", "NOV", "DEC"];
     return {
       year: parts[0] || "2026",
-      month: `TH${parts[1] || "12"}`,
+      month: vi ? `TH${parts[1] || "12"}` : enMonths[(monthNum - 1 + 12) % 12] || "DEC",
       day: parts[2] || "01",
     };
   };
@@ -157,7 +162,6 @@ export default function Event() {
   return (
     <section className="event-page">
       <div className="event-header">
-        <span className="event-badge">{t.event.badge}</span>
         <h1 className="event-title">
           {t.event.title} <span className="highlight-text">{t.event.titleHighlight}</span>
         </h1>
@@ -188,11 +192,11 @@ export default function Event() {
 
         {loading ? (
           <div className="fec-card" style={{ textAlign: "center", padding: "3rem" }}>
-            Đang tải danh sách sự kiện từ hệ thống FEC...
+            {vi ? "Đang tải danh sách sự kiện..." : "Loading events..."}
           </div>
         ) : filteredEvents.length === 0 ? (
           <div className="fec-card" style={{ textAlign: "center", padding: "3rem" }}>
-            Chưa có sự kiện nào trong mục này.
+            {vi ? "Chưa có sự kiện nào trong mục này." : "No events in this section."}
           </div>
         ) : (
           <div className="event-grid">
@@ -220,7 +224,9 @@ export default function Event() {
                       <span className="event-attendees">
                         <Users size={14} strokeWidth={2} />
                         <span>
-                          {evt.registeredCount}/{evt.maxCapacity} chỗ ({evt.remainingSeats} còn trống)
+                          {vi
+                            ? `${evt.registeredCount}/${evt.maxCapacity} chỗ (${evt.remainingSeats} còn trống)`
+                            : `${evt.registeredCount}/${evt.maxCapacity} seats (${evt.remainingSeats} left)`}
                         </span>
                       </span>
                     </div>
@@ -263,8 +269,12 @@ export default function Event() {
                           <QrCode size={16} />
                           <span>
                             {evt.myTicket.status === "CHECKED_IN"
-                              ? "Đã Check-in • Xem Vé QR"
-                              : "Xem Vé QR Của Tôi"}
+                              ? vi
+                                ? "Đã check-in • Xem vé QR"
+                                : "Checked in • View QR"
+                              : vi
+                                ? "Xem vé QR"
+                                : "View QR Ticket"}
                           </span>
                         </button>
                       ) : evt.status === "UPCOMING" ? (
@@ -277,12 +287,18 @@ export default function Event() {
                         >
                           <span>
                             {isSoldOut
-                              ? "Đã hết chỗ (Sold Out)"
+                              ? vi
+                                ? "Hết chỗ"
+                                : "Sold out"
                               : registeringId === evt.id
-                              ? "Đang giữ chỗ & cấp mã QR..."
+                              ? vi
+                                ? "Đang đăng ký..."
+                                : "Registering..."
                               : user
                               ? t.event.registerNow
-                              : "Đăng nhập để nhận Vé QR"}
+                              : vi
+                                ? "Đăng nhập để đăng ký"
+                                : "Log in to register"}
                           </span>
                           <ArrowRight size={15} strokeWidth={2.2} />
                         </button>
@@ -323,8 +339,8 @@ export default function Event() {
               <X size={18} />
             </button>
 
-            <div className="fec-badge">
-              <Ticket size={14} /> Vé Điện Tử FEC (UUID v4)
+            <div style={{ display: "inline-flex", alignItems: "center", gap: "0.35rem", fontSize: "0.8rem", fontWeight: 700, color: "#dd2b2b", marginBottom: "0.35rem" }}>
+              <Ticket size={15} /> {vi ? "Vé tham dự sự kiện" : "Event Ticket"}
             </div>
             <h2 style={{ fontSize: "1.35rem", fontWeight: 800, color: "#111827", marginBottom: "0.35rem" }}>
               {selectedTicket.eventTitle}
@@ -373,8 +389,9 @@ export default function Event() {
             </div>
 
             <p style={{ fontSize: "0.82rem", color: "#6b7280" }}>
-              Xuất trình mã QR này cho Ban Tổ chức khi đến sự kiện để check-in thời gian thực và
-              nhận Chứng chỉ PDF tự động.
+              {vi
+                ? "Xuất trình mã QR này khi đến sự kiện để check-in và nhận chứng chỉ."
+                : "Show this QR code at the event for check-in and your certificate."}
             </p>
           </div>
         </div>

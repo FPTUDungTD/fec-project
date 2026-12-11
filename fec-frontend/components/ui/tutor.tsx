@@ -2,7 +2,9 @@
 
 import React, { useState, useEffect } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { useLanguage } from "@/context/LanguageContext";
 import { apiFetch, DeepLinkItem } from "@/lib/api";
 import {
   Sparkles,
@@ -10,6 +12,7 @@ import {
   PenTool,
   MessageSquare,
   ArrowRight,
+  ArrowLeft,
   BookOpen,
   CheckCircle2,
   AlertCircle,
@@ -33,27 +36,38 @@ interface WritingReviewResult {
   deepLinks: DeepLinkItem[];
 }
 
-const QUICK_PROMPTS = [
-  "Phân biệt Past Simple và Present Perfect kèm ví dụ dễ nhớ?",
-  "Hướng dẫn cấu trúc P.E.E.L cho IELTS Speaking Part 2",
-  "Cách trả lời phỏng vấn kỹ thuật IT bằng tiếng Anh theo khung STAR",
-  "Sửa lỗi giúp mình câu: Yesterday i go to club and we discuss about very important topic.",
-];
-
 export default function TutorView() {
   const { user } = useAuth();
+  const { locale } = useLanguage();
+  const vi = locale === "vi";
+  const router = useRouter();
+
   const [tab, setTab] = useState<"chat" | "writing">("chat");
   const [messages, setMessages] = useState<ChatMsg[]>([]);
   const [input, setInput] = useState("");
   const [sending, setSending] = useState(false);
 
   const [essayPrompt, setEssayPrompt] = useState(
-    "Why is English proficiency pivotal for FPTU students in the AI era?"
+    "Why is English proficiency important for university students in the AI era?"
   );
   const [essayText, setEssayText] = useState("");
   const [reviewing, setReviewing] = useState(false);
   const [reviewResult, setReviewResult] = useState<WritingReviewResult | null>(null);
   const [error, setError] = useState("");
+
+  const quickPrompts = vi
+    ? [
+        "Phân biệt Past Simple và Present Perfect kèm ví dụ",
+        "Cấu trúc P.E.E.L cho IELTS Speaking Part 2",
+        "Cách trả lời phỏng vấn IT bằng tiếng Anh theo khung STAR",
+        "Sửa câu: Yesterday i go to club and we discuss about very important topic.",
+      ]
+    : [
+        "Explain Past Simple vs Present Perfect with examples",
+        "How to use the P.E.E.L structure in IELTS Speaking Part 2",
+        "How to answer IT interview questions using STAR",
+        "Correct this: Yesterday i go to club and we discuss about very important topic.",
+      ];
 
   useEffect(() => {
     if (!user) return;
@@ -92,7 +106,13 @@ export default function TutorView() {
         },
       ]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thể kết nối AI Tutor.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : vi
+            ? "Không thể kết nối gia sư AI."
+            : "Could not reach AI Tutor."
+      );
     } finally {
       setSending(false);
     }
@@ -110,7 +130,13 @@ export default function TutorView() {
       });
       setReviewResult(res);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thể chấm bài viết.");
+      setError(
+        err instanceof Error
+          ? err.message
+          : vi
+            ? "Không thể chấm bài viết."
+            : "Could not review writing."
+      );
     } finally {
       setReviewing(false);
     }
@@ -120,30 +146,43 @@ export default function TutorView() {
     <section className="fec-section">
       <div className="fec-container" style={{ maxWidth: 1020 }}>
         <div className="fec-page-header">
-          <span className="fec-badge">
-            <Sparkles size={14} /> English Tutor AI 24/7 & Deep-Link
-          </span>
           <h1 className="fec-title">
-            Trợ Lý AI & <span className="accent">Điều Hướng Ôn Tập Thông Minh</span>
+            {vi ? (
+              <>
+                Gia sư <span className="accent">AI</span>
+              </>
+            ) : (
+              <>
+                AI <span className="accent">Tutor</span>
+              </>
+            )}
           </h1>
           <p className="fec-subtitle">
-            Giải đáp tiếng Anh 24/7, sửa lỗi bài viết chi tiết (Gemini / OpenAI LLM) và tự động
-            phân tích lỗ hổng kiến thức để gắn liên kết trực tiếp đến đúng tài liệu FEC cần ôn lại.
+            {vi
+              ? "Hỏi đáp ngữ pháp, sửa bài viết và nhận gợi ý tài liệu ôn tập."
+              : "Ask grammar questions, review your writing, and get study suggestions."}
           </p>
         </div>
 
         {!user ? (
-          <div className="fec-card" style={{ textAlign: "center", padding: "3rem" }}>
-            <h3 style={{ fontSize: "1.25rem", fontWeight: 800, marginBottom: "0.5rem" }}>
-              Đăng nhập để trò chuyện với Gia sư AI 24/7
+          <div className="fec-card" style={{ textAlign: "center", padding: "3rem", maxWidth: 560, margin: "0 auto" }}>
+            <h3 style={{ fontSize: "1.2rem", fontWeight: 800, marginBottom: "0.5rem" }}>
+              {vi ? "Đăng nhập để sử dụng Gia sư AI" : "Log in to use AI Tutor"}
             </h3>
-            <p style={{ color: "#6b7280", marginBottom: "1.25rem" }}>
-              Hệ thống sẽ lưu lịch sử học tập và phân tích lỗ hổng kiến thức cá nhân hóa theo kết
-              quả làm Quiz của bạn.
+            <p style={{ color: "#6b7280", marginBottom: "1.35rem", fontSize: "0.92rem" }}>
+              {vi
+                ? "Lưu lịch sử hội thoại và nhận gợi ý ôn tập theo tiến độ của bạn."
+                : "Save your chat history and get study recommendations based on your progress."}
             </p>
-            <Link href="/login" className="fec-btn-primary">
-              Đăng nhập ngay
-            </Link>
+            <div style={{ display: "flex", justifyContent: "center", gap: "0.65rem", flexWrap: "wrap" }}>
+              <button type="button" className="fec-btn-secondary" onClick={() => router.back()}>
+                <ArrowLeft size={15} />
+                <span>{vi ? "Quay lại" : "Go back"}</span>
+              </button>
+              <Link href="/login" className="fec-btn-primary">
+                {vi ? "Đăng nhập" : "Log in"}
+              </Link>
+            </div>
           </div>
         ) : (
           <>
@@ -153,14 +192,14 @@ export default function TutorView() {
                 className={`fec-tab-btn ${tab === "chat" ? "active" : ""}`}
                 onClick={() => setTab("chat")}
               >
-                <MessageSquare size={16} /> Gia Sư Giải Đáp 24/7
+                <MessageSquare size={16} /> {vi ? "Hỏi đáp" : "Chat"}
               </button>
               <button
                 type="button"
                 className={`fec-tab-btn ${tab === "writing" ? "active" : ""}`}
                 onClick={() => setTab("writing")}
               >
-                <PenTool size={16} /> Sửa Lỗi Bài Viết (AI Writing Coach)
+                <PenTool size={16} /> {vi ? "Sửa bài viết" : "Writing Review"}
               </button>
             </div>
 
@@ -182,15 +221,19 @@ export default function TutorView() {
                 >
                   {messages.length === 0 ? (
                     <div style={{ textAlign: "center", padding: "2rem 1rem", color: "#6b7280" }}>
-                      <Sparkles size={36} color="#dd2b2b" style={{ marginBottom: "0.75rem" }} />
-                      <h3 style={{ color: "#111827", fontWeight: 800, marginBottom: "0.4rem" }}>
-                        Chào {user.fullName || user.username}! Mình là FEC AI English Tutor.
+                      <Sparkles size={32} color="#dd2b2b" style={{ margin: "0 auto 0.75rem" }} />
+                      <h3 style={{ color: "#111827", fontWeight: 800, marginBottom: "0.35rem" }}>
+                        {vi
+                          ? `Chào ${user.fullName || user.username}`
+                          : `Hi ${user.fullName || user.username}`}
                       </h3>
-                      <p style={{ marginBottom: "1.25rem" }}>
-                        Chọn nhanh một câu hỏi mẫu hoặc gõ bất kỳ thắc mắc tiếng Anh nào bên dưới:
+                      <p style={{ marginBottom: "1.25rem", fontSize: "0.9rem" }}>
+                        {vi
+                          ? "Chọn một gợi ý hoặc đặt câu hỏi tiếng Anh bên dưới."
+                          : "Pick a prompt or ask any English question below."}
                       </p>
                       <div style={{ display: "grid", gap: "0.5rem", maxWidth: 640, margin: "0 auto" }}>
-                        {QUICK_PROMPTS.map((q) => (
+                        {quickPrompts.map((q) => (
                           <button
                             key={q}
                             type="button"
@@ -198,7 +241,7 @@ export default function TutorView() {
                             style={{ justifyContent: "flex-start", textAlign: "left" }}
                             onClick={() => sendMessage(q)}
                           >
-                            <Sparkles size={14} color="#dd2b2b" />
+                            <MessageSquare size={14} color="#dd2b2b" style={{ flexShrink: 0 }} />
                             <span>{q}</span>
                           </button>
                         ))}
@@ -232,7 +275,7 @@ export default function TutorView() {
                                       {dl.title}
                                     </div>
                                     <div style={{ fontSize: "0.75rem", opacity: 0.85 }}>
-                                      {dl.reason || "Mở tài liệu FEC để ôn tập ngay"}
+                                      {dl.reason || (vi ? "Xem tài liệu ôn tập" : "Open study guide")}
                                     </div>
                                   </div>
                                 </div>
@@ -256,23 +299,29 @@ export default function TutorView() {
                   <input
                     type="text"
                     className="fec-input"
-                    placeholder="Hỏi ngữ pháp, từ vựng IELTS, sửa câu tiếng Anh..."
+                    placeholder={
+                      vi
+                        ? "Hỏi ngữ pháp, từ vựng hoặc nhờ sửa câu..."
+                        : "Ask about grammar, vocabulary, or sentence correction..."
+                    }
                     value={input}
                     onChange={(e) => setInput(e.target.value)}
                   />
                   <button type="submit" className="fec-btn-primary" disabled={sending || !input.trim()}>
                     <Send size={16} />
-                    <span>{sending ? "Đang nghĩ..." : "Gửi"}</span>
+                    <span>{sending ? (vi ? "Đang gửi..." : "Sending...") : vi ? "Gửi" : "Send"}</span>
                   </button>
                 </form>
               </div>
             ) : (
               <div className="fec-grid-2">
                 <form className="fec-card" onSubmit={submitWritingReview} style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-                  <h3 style={{ fontSize: "1.15rem", fontWeight: 800 }}>Nhập bài viết cần AI sửa lỗi</h3>
+                  <h3 style={{ fontSize: "1.1rem", fontWeight: 800 }}>
+                    {vi ? "Bài viết của bạn" : "Your writing"}
+                  </h3>
                   <div>
                     <label style={{ display: "block", fontWeight: 700, fontSize: "0.85rem", marginBottom: "0.35rem" }}>
-                      Chủ đề / Đề bài (Prompt)
+                      {vi ? "Chủ đề / Đề bài" : "Topic / Prompt"}
                     </label>
                     <input
                       type="text"
@@ -283,29 +332,44 @@ export default function TutorView() {
                   </div>
                   <div>
                     <label style={{ display: "block", fontWeight: 700, fontSize: "0.85rem", marginBottom: "0.35rem" }}>
-                      Đoạn văn / Bài luận tiếng Anh của bạn
+                      {vi ? "Nội dung bài viết" : "Your essay"}
                     </label>
                     <textarea
                       className="fec-textarea"
                       rows={9}
                       required
-                      placeholder="Ví dụ: Yesterday i go to FPTU English Club and we discuss about very important topics for IT students. Success depend of daily practice..."
+                      placeholder={
+                        vi
+                          ? "Nhập đoạn văn hoặc bài luận tiếng Anh của bạn..."
+                          : "Paste or write your English paragraph or essay..."
+                      }
                       value={essayText}
                       onChange={(e) => setEssayText(e.target.value)}
                     />
                   </div>
                   <button type="submit" className="fec-btn-primary" disabled={reviewing}>
-                    <Sparkles size={16} />
-                    <span>{reviewing ? "AI đang phân tích & chấm Band..." : "Chấm & Sửa Lỗi Bài Viết"}</span>
+                    <PenTool size={16} />
+                    <span>
+                      {reviewing
+                        ? vi
+                          ? "Đang phân tích..."
+                          : "Analyzing..."
+                        : vi
+                          ? "Chấm & sửa lỗi"
+                          : "Review writing"}
+                    </span>
                   </button>
                 </form>
 
                 <div className="fec-card" style={{ display: "flex", flexDirection: "column", gap: "1rem" }}>
-                  <h3 style={{ fontSize: "1.15rem", fontWeight: 800 }}>Kết quả phân tích & Đề xuất tài liệu</h3>
+                  <h3 style={{ fontSize: "1.1rem", fontWeight: 800 }}>
+                    {vi ? "Kết quả đánh giá" : "Review result"}
+                  </h3>
                   {!reviewResult ? (
-                    <div style={{ color: "#6b7280", padding: "2rem 0", textAlign: "center" }}>
-                      Nhập bài viết bên trái và bấm <strong>Chấm & Sửa Lỗi</strong> để nhận đánh giá
-                      Band IELTS, danh sách lỗi ngữ pháp/từ vựng và liên kết tài liệu ôn tập.
+                    <div style={{ color: "#6b7280", padding: "2rem 0", textAlign: "center", fontSize: "0.9rem" }}>
+                      {vi
+                        ? "Nhập bài viết và bấm Chấm & sửa lỗi để xem nhận xét."
+                        : "Submit your writing to see band estimate, issues, and suggestions."}
                     </div>
                   ) : (
                     <>
@@ -313,8 +377,12 @@ export default function TutorView() {
                         <span className="fec-pill green">
                           <CheckCircle2 size={14} /> IELTS Band ~ {reviewResult.estimatedBand}
                         </span>
-                        <span className="fec-pill blue">{reviewResult.wordCount} từ</span>
-                        <span className="fec-pill amber">{reviewResult.issues.length} lỗi phát hiện</span>
+                        <span className="fec-pill blue">
+                          {reviewResult.wordCount} {vi ? "từ" : "words"}
+                        </span>
+                        <span className="fec-pill amber">
+                          {reviewResult.issues.length} {vi ? "lỗi" : "issues"}
+                        </span>
                       </div>
 
                       <div
@@ -348,7 +416,7 @@ export default function TutorView() {
                               </div>
                               <div>{iss.detail}</div>
                               <div style={{ color: "#065f46", fontWeight: 600, marginTop: "0.2rem" }}>
-                                Gợi ý: {iss.suggestion}
+                                {vi ? "Gợi ý:" : "Suggestion:"} {iss.suggestion}
                               </div>
                             </div>
                           ))}
@@ -358,7 +426,7 @@ export default function TutorView() {
                       {reviewResult.deepLinks.length > 0 && (
                         <div style={{ display: "grid", gap: "0.5rem" }}>
                           <div style={{ fontWeight: 800, fontSize: "0.9rem", color: "#dd2b2b" }}>
-                            Tài liệu FEC đề xuất ôn bù đắp:
+                            {vi ? "Tài liệu gợi ý:" : "Recommended materials:"}
                           </div>
                           {reviewResult.deepLinks.map((dl) => (
                             <Link key={dl.materialId} href={dl.url} className="fec-deeplink-card">

@@ -55,7 +55,11 @@ export default function Apply() {
       setSubmitted(true);
     } catch (err) {
       setErrorMsg(
-        err instanceof Error ? err.message : "Không thể gửi đơn ứng tuyển. Vui lòng thử lại."
+        err instanceof Error
+          ? err.message
+          : locale === "vi"
+            ? "Không thể gửi đơn ứng tuyển. Vui lòng thử lại."
+            : "Could not submit your application. Please try again."
       );
     } finally {
       setSubmitting(false);
@@ -65,7 +69,6 @@ export default function Apply() {
   return (
     <section className="apply-page">
       <div className="apply-header">
-        <span className="apply-badge">{recruitment.recruitmentTitle || t.apply.badge}</span>
         <h1 className="apply-title">
           {t.apply.title} <span className="highlight-text">{t.apply.titleHighlight}</span>
         </h1>
@@ -76,7 +79,11 @@ export default function Apply() {
         <div className="timeline-card">
           <h2 className="timeline-title">
             {t.apply.timelineTitle}{" "}
-            {recruitment.recruitmentDeadline ? `— Hạn chót: ${recruitment.recruitmentDeadline}` : ""}
+            {recruitment.recruitmentDeadline
+              ? locale === "vi"
+                ? `— Hạn chót: ${recruitment.recruitmentDeadline}`
+                : `— Deadline: ${recruitment.recruitmentDeadline}`
+              : ""}
           </h2>
           <div className="timeline-steps">
             <div className="step-item">
@@ -147,17 +154,22 @@ export default function Apply() {
               <div className="success-icon-box" style={{ color: "#dd2b2b" }}>
                 <Lock size={52} strokeWidth={1.75} />
               </div>
-              <h2>Cổng Tuyển Thành Viên Hiện Đang Đóng</h2>
+              <h2>
+                {locale === "vi"
+                  ? "Đợt tuyển thành viên hiện đang đóng"
+                  : "Member recruitment is currently closed"}
+              </h2>
               <p>
-                Ban Chủ nhiệm FEC hiện đang tạm đóng cổng nhận đơn ứng tuyển. Hãy theo dõi Fanpage
-                hoặc tham gia các sự kiện công khai của FEC để cập nhật đợt tuyển tiếp theo nhé!
+                {locale === "vi"
+                  ? "Cổng nhận đơn tạm thời đóng. Theo dõi Fanpage hoặc tham gia sự kiện của FEC để cập nhật đợt tuyển tiếp theo."
+                  : "Applications are currently closed. Follow our page or join public events for updates on the next batch."}
               </p>
               <div className="success-actions">
                 <Link href="/event" className="btn-return-home">
-                  Xem Sự kiện sắp tới
+                  {locale === "vi" ? "Xem sự kiện" : "View events"}
                 </Link>
                 <Link href="/" className="btn-new-app">
-                  Quay lại Trang chủ
+                  {t.apply.returnHomeBtn}
                 </Link>
               </div>
             </div>
@@ -312,7 +324,9 @@ export default function Apply() {
                 <div className="form-group">
                   <label htmlFor="cvUrl">
                     <Link2 size={14} style={{ display: "inline", marginRight: 4 }} />
-                    Link CV / Portfolio (Google Drive, LinkedIn...)
+                    {locale === "vi"
+                      ? "Link CV / Portfolio (Google Drive, LinkedIn...)"
+                      : "CV / Portfolio link (Google Drive, LinkedIn...)"}
                   </label>
                   <input
                     type="url"
@@ -328,7 +342,9 @@ export default function Apply() {
               <div className="form-group">
                 <label htmlFor="cvFile">
                   <Upload size={14} style={{ display: "inline", marginRight: 4 }} />
-                  Hoặc tải lên file CV trực tiếp (PDF / DOCX, tối đa 10MB)
+                  {locale === "vi"
+                    ? "Hoặc tải file CV (PDF / DOCX, tối đa 10MB)"
+                    : "Or upload CV file (PDF / DOCX, max 10MB)"}
                 </label>
                 <input
                   type="file"
@@ -353,7 +369,13 @@ export default function Apply() {
               </div>
 
               <button type="submit" className="btn-submit-apply" disabled={submitting}>
-                <span>{submitting ? "Đang gửi hồ sơ..." : t.apply.submitBtn}</span>
+                <span>
+                  {submitting
+                    ? locale === "vi"
+                      ? "Đang gửi..."
+                      : "Submitting..."
+                    : t.apply.submitBtn}
+                </span>
                 <Send size={16} strokeWidth={2.2} />
               </button>
             </form>

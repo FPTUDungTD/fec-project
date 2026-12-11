@@ -16,8 +16,9 @@ import {
   Download,
   FolderOpen,
   ArrowUpRight,
-  Building2,
+  SlidersHorizontal,
   Trash2,
+  X,
 } from "lucide-react";
 import "./material.css";
 import "./fec-modules.css";
@@ -38,24 +39,37 @@ interface MaterialItem {
   deepLink: string;
 }
 
-const DEPARTMENTS = [
-  { key: "ALL", label: "Tất cả các Ban" },
-  { key: "ACADEMIC", label: "Ban Chuyên môn" },
-  { key: "EXTERNAL", label: "Ban Đối nội" },
-  { key: "CONTENT", label: "Ban Nội dung" },
-  { key: "MEDIA", label: "Ban Truyền thông" },
-];
-
 export default function Material() {
   const [activeCategory, setActiveCategory] = useState<string>("all");
   const [activeDepartment, setActiveDepartment] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
+  const [mobileFilterOpen, setMobileFilterOpen] = useState<boolean>(false);
   const [materials, setMaterials] = useState<MaterialItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [actionMsg, setActionMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const { user } = useAuth();
   const isAdmin = user?.role === "ADMIN";
+  const vi = locale === "vi";
+
+  const departments = [
+    { key: "ALL", label: vi ? "Tất cả các ban" : "All departments" },
+    { key: "ACADEMIC", label: vi ? "Ban Chuyên môn" : "Academic" },
+    { key: "EXTERNAL", label: vi ? "Ban Đối nội" : "Internal Relations" },
+    { key: "CONTENT", label: vi ? "Ban Nội dung" : "Content" },
+    { key: "MEDIA", label: vi ? "Ban Truyền thông" : "Media" },
+  ];
+
+  const categories = [
+    { key: "all", label: t.material.allCat, icon: Layers },
+    { key: "grammar", label: t.material.grammarCat, icon: PenTool },
+    { key: "vocab", label: t.material.vocabCat, icon: BookOpen },
+    { key: "ielts", label: t.material.ieltsCat, icon: Target },
+    { key: "speaking", label: t.material.speakingCat, icon: Mic },
+  ];
+
+  const activeFilterCount =
+    (activeCategory !== "all" ? 1 : 0) + (activeDepartment !== "ALL" ? 1 : 0);
 
   const loadMaterials = useCallback(async () => {
     try {
@@ -86,10 +100,9 @@ export default function Material() {
         auth: false,
       });
       setMaterials((prev) => prev.map((m) => (m.id === item.id ? updated : m)));
-      // Download a clean study guide file directly
       const blob = new Blob(
         [
-          `${item.title}\nDepartment: ${item.department} | Level: ${item.level}\n\n${item.description}\n\nXem bản đầy đủ trực tuyến tại: ${window.location.origin}/material/${item.id}\n`,
+          `${item.title}\nDepartment: ${item.department} | Level: ${item.level}\n\n${item.description}\n\nOnline: ${window.location.origin}/material/${item.id}\n`,
         ],
         { type: "text/plain;charset=utf-8" }
       );
@@ -105,99 +118,139 @@ export default function Material() {
   };
 
   const handleDelete = async (item: MaterialItem) => {
-    if (!confirm(`Xác nhận xóa tài liệu "${item.title}"?`)) return;
+    const confirmMsg = vi
+      ? `Xác nhận xóa tài liệu "${item.title}"?`
+      : `Delete material "${item.title}"?`;
+    if (!confirm(confirmMsg)) return;
     setActionMsg(null);
     try {
       await apiFetch(`/admin/materials/${item.id}`, { method: "DELETE" });
       setMaterials((prev) => prev.filter((m) => m.id !== item.id));
-      setActionMsg({ type: "success", text: `Đã xóa tài liệu "${item.title}".` });
+      setActionMsg({
+        type: "success",
+        text: vi ? `Đã xóa "${item.title}".` : `Deleted "${item.title}".`,
+      });
     } catch (err) {
       setActionMsg({
         type: "error",
-        text: err instanceof Error ? err.message : "Không thể xóa tài liệu.",
+        text: err instanceof Error ? err.message : vi ? "Không thể xóa tài liệu." : "Could not delete material.",
       });
     }
+  };
+
+  const resetFilters = () => {
+    setActiveCategory("all");
+    setActiveDepartment("ALL");
   };
 
   return (
     <section className="material-page">
       <div className="material-header">
-        <span className="material-badge">{t.material.badge}</span>
         <h1 className="material-title">
           {t.material.title} <span className="highlight-text">{t.material.titleHighlight}</span>
         </h1>
         <p className="material-subtitle">{t.material.subtitle}</p>
 
-        <div className="material-search-box">
-          <Search size={18} className="search-lucide-icon" strokeWidth={2.2} />
-          <input
-            type="text"
-            placeholder={t.material.searchPlaceholder}
-            value={searchQuery}
-            onChange={(e) => setSearchQuery(e.target.value)}
-            className="material-search-input"
-          />
-        </div>
+        {/* Search + Mobile Filter Trigger */}
+        <div className="material-search-row">
+          <div className="material-search-box">
+            <Search size={18} className="search-lucide-icon" strokeWidth={2.2} />
+            <input
+              type="text"
+              placeholder={t.material.searchPlaceholder}
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              className="material-search-input"
+            />
+          </div>
 
-        {/* Bộ lọc danh mục kỹ năng */}
-        <div className="material-categories" style={{ marginBottom: "0.75rem" }}>
           <button
             type="button"
-            className={`cat-btn ${activeCategory === "all" ? "active" : ""}`}
-            onClick={() => setActiveCategory("all")}
+            className={`material-filter-toggle ${mobileFilterOpen || activeFilterCount > 0 ? "active" : ""}`}
+            onClick={() => setMobileFilterOpen((prev) => !prev)}
+            aria-expanded={mobileFilterOpen}
           >
-            <Layers size={14} strokeWidth={2} />
-            <span>{t.material.allCat}</span>
-          </button>
-          <button
-            type="button"
-            className={`cat-btn ${activeCategory === "grammar" ? "active" : ""}`}
-            onClick={() => setActiveCategory("grammar")}
-          >
-            <PenTool size={14} strokeWidth={2} />
-            <span>{t.material.grammarCat}</span>
-          </button>
-          <button
-            type="button"
-            className={`cat-btn ${activeCategory === "vocab" ? "active" : ""}`}
-            onClick={() => setActiveCategory("vocab")}
-          >
-            <BookOpen size={14} strokeWidth={2} />
-            <span>{t.material.vocabCat}</span>
-          </button>
-          <button
-            type="button"
-            className={`cat-btn ${activeCategory === "ielts" ? "active" : ""}`}
-            onClick={() => setActiveCategory("ielts")}
-          >
-            <Target size={14} strokeWidth={2} />
-            <span>{t.material.ieltsCat}</span>
-          </button>
-          <button
-            type="button"
-            className={`cat-btn ${activeCategory === "speaking" ? "active" : ""}`}
-            onClick={() => setActiveCategory("speaking")}
-          >
-            <Mic size={14} strokeWidth={2} />
-            <span>{t.material.speakingCat}</span>
+            <SlidersHorizontal size={16} strokeWidth={2.1} />
+            <span>{vi ? "Bộ lọc" : "Filters"}</span>
+            {activeFilterCount > 0 && (
+              <span className="material-filter-count">{activeFilterCount}</span>
+            )}
           </button>
         </div>
 
-        {/* Bộ lọc Ban chuyên môn (Training nội bộ theo Ban) */}
-        <div className="material-categories">
-          {DEPARTMENTS.map((dept) => (
-            <button
-              key={dept.key}
-              type="button"
-              className={`cat-btn ${activeDepartment === dept.key ? "active" : ""}`}
-              style={{ fontSize: "0.8rem", padding: "0.4rem 0.9rem" }}
-              onClick={() => setActiveDepartment(dept.key)}
-            >
-              <Building2 size={13} strokeWidth={2} />
-              <span>{dept.label}</span>
-            </button>
-          ))}
+        {/* Desktop Compact Filter Bar (Single Row) */}
+        <div className="material-desktop-filters">
+          <div className="material-categories">
+            {categories.map(({ key, label, icon: Icon }) => (
+              <button
+                key={key}
+                type="button"
+                className={`cat-btn ${activeCategory === key ? "active" : ""}`}
+                onClick={() => setActiveCategory(key)}
+              >
+                <Icon size={14} strokeWidth={2} />
+                <span>{label}</span>
+              </button>
+            ))}
+          </div>
+
+          <select
+            className="material-dept-select"
+            value={activeDepartment}
+            onChange={(e) => setActiveDepartment(e.target.value)}
+            aria-label={vi ? "Lọc theo ban" : "Filter by department"}
+          >
+            {departments.map((dept) => (
+              <option key={dept.key} value={dept.key}>
+                {dept.label}
+              </option>
+            ))}
+          </select>
         </div>
+
+        {/* Mobile Collapsible Filter Panel */}
+        {mobileFilterOpen && (
+          <div className="material-mobile-filter-panel">
+            <div className="material-mobile-filter-grid">
+              <div className="material-mobile-field">
+                <label htmlFor="mat-mobile-cat">{vi ? "Kỹ năng" : "Category"}</label>
+                <select
+                  id="mat-mobile-cat"
+                  value={activeCategory}
+                  onChange={(e) => setActiveCategory(e.target.value)}
+                >
+                  {categories.map((c) => (
+                    <option key={c.key} value={c.key}>
+                      {c.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+
+              <div className="material-mobile-field">
+                <label htmlFor="mat-mobile-dept">{vi ? "Ban chuyên môn" : "Department"}</label>
+                <select
+                  id="mat-mobile-dept"
+                  value={activeDepartment}
+                  onChange={(e) => setActiveDepartment(e.target.value)}
+                >
+                  {departments.map((d) => (
+                    <option key={d.key} value={d.key}>
+                      {d.label}
+                    </option>
+                  ))}
+                </select>
+              </div>
+            </div>
+
+            {activeFilterCount > 0 && (
+              <button type="button" className="material-reset-btn" onClick={resetFilters}>
+                <X size={13} strokeWidth={2.2} />
+                <span>{vi ? "Xóa bộ lọc" : "Reset filters"}</span>
+              </button>
+            )}
+          </div>
+        )}
       </div>
 
       <div className="material-container">
@@ -208,7 +261,7 @@ export default function Material() {
         )}
         {loading ? (
           <div className="fec-card" style={{ textAlign: "center", padding: "3rem" }}>
-            Đang tải kho học liệu & training nội bộ...
+            {vi ? "Đang tải tài liệu..." : "Loading materials..."}
           </div>
         ) : materials.length === 0 ? (
           <div className="material-empty">
@@ -267,7 +320,7 @@ export default function Material() {
                       borderColor: "transparent",
                     }}
                   >
-                    <span>Đọc bài học</span>
+                    <span>{vi ? "Đọc tài liệu" : "Read"}</span>
                     <ArrowUpRight size={15} strokeWidth={2.2} />
                   </Link>
                   <button
@@ -291,7 +344,7 @@ export default function Material() {
                         background: "#fef2f2",
                       }}
                       onClick={() => handleDelete(item)}
-                      title="Xóa tài liệu"
+                      title={vi ? "Xóa tài liệu" : "Delete material"}
                     >
                       <Trash2 size={15} strokeWidth={2.2} />
                     </button>

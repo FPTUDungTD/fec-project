@@ -16,15 +16,14 @@ export default function Hero() {
       <SubNav />
 
       <div className="hero-content">
-        <span className="hero-badge hero-enter hero-enter--1">{t.hero.badge}</span>
-        <h1 className="hero-title hero-enter hero-enter--2">
+        <h1 className="hero-title hero-enter hero-enter--1">
           {t.hero.titlePart1} <br />
           <span className="hero-highlight">{t.hero.titleHighlight}</span>
           <br />
           {t.hero.titlePart2}
         </h1>
-        <p className="hero-desc hero-enter hero-enter--3">{t.hero.desc}</p>
-        <div className="hero-actions hero-enter hero-enter--4">
+        <p className="hero-desc hero-enter hero-enter--2">{t.hero.desc}</p>
+        <div className="hero-actions hero-enter hero-enter--3">
           {isClubMember ? (
             <Link href={isStaff ? "/admin" : "/dashboard"} className="btn-primary">
               <span>

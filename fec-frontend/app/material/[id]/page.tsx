@@ -2,10 +2,11 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { useParams } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import Navbar from "@/components/ui/narbar";
 import SubNav from "@/components/ui/subnav";
 import Footer from "@/components/ui/footer";
+import { useLanguage } from "@/context/LanguageContext";
 import { apiFetch } from "@/lib/api";
 import { ArrowLeft, BookOpen, Download, Sparkles, ClipboardCheck } from "lucide-react";
 import "@/components/ui/fec-modules.css";
@@ -27,6 +28,10 @@ interface MaterialDetail {
 
 export default function MaterialDetailPage() {
   const params = useParams();
+  const router = useRouter();
+  const { locale } = useLanguage();
+  const vi = locale === "vi";
+
   const id = params?.id;
   const [material, setMaterial] = useState<MaterialDetail | null>(null);
   const [error, setError] = useState("");
@@ -35,8 +40,16 @@ export default function MaterialDetailPage() {
     if (!id) return;
     apiFetch<MaterialDetail>(`/materials/${id}`, { auth: false })
       .then(setMaterial)
-      .catch((err) => setError(err instanceof Error ? err.message : "Không tìm thấy tài liệu."));
-  }, [id]);
+      .catch((err) =>
+        setError(
+          err instanceof Error
+            ? err.message
+            : vi
+              ? "Không tìm thấy tài liệu."
+              : "Material not found."
+        )
+      );
+  }, [id, vi]);
 
   const handleDownload = async () => {
     if (!material) return;
@@ -64,14 +77,26 @@ export default function MaterialDetailPage() {
         <section className="fec-section">
           <div className="fec-container" style={{ maxWidth: 920 }}>
             <Link href="/material" className="fec-btn-secondary" style={{ marginBottom: "1.25rem" }}>
-              <ArrowLeft size={16} /> Quay lại Kho Học liệu
+              <ArrowLeft size={16} /> {vi ? "Quay lại tài liệu" : "Back to materials"}
             </Link>
 
             {error ? (
-              <div className="fec-alert error">{error}</div>
+              <div className="fec-card" style={{ textAlign: "center", padding: "2.5rem" }}>
+                <div className="fec-alert error" style={{ maxWidth: 460, margin: "0 auto 1.25rem" }}>
+                  {error}
+                </div>
+                <div style={{ display: "flex", justifyContent: "center", gap: "0.65rem", flexWrap: "wrap" }}>
+                  <button type="button" className="fec-btn-secondary" onClick={() => router.back()}>
+                    <ArrowLeft size={15} /> {vi ? "Quay lại" : "Go back"}
+                  </button>
+                  <Link href="/material" className="fec-btn-primary">
+                    {vi ? "Danh sách tài liệu" : "Browse materials"}
+                  </Link>
+                </div>
+              </div>
             ) : !material ? (
               <div className="fec-card" style={{ textAlign: "center", padding: "3rem" }}>
-                Đang tải nội dung bài giảng...
+                {vi ? "Đang tải nội dung..." : "Loading material..."}
               </div>
             ) : (
               <div className="fec-card" style={{ padding: "2rem" }}>
@@ -79,13 +104,15 @@ export default function MaterialDetailPage() {
                   <span className="fec-pill red">{material.department}</span>
                   <span className="fec-pill blue">{material.category}</span>
                   <span className="fec-pill gray">{material.level}</span>
-                  <span className="fec-pill green">{material.downloads} lượt tải</span>
+                  <span className="fec-pill green">
+                    {material.downloads} {vi ? "lượt tải" : "downloads"}
+                  </span>
                 </div>
 
-                <h1 style={{ fontSize: "1.95rem", fontWeight: 900, color: "#111827", marginBottom: "0.75rem" }}>
+                <h1 style={{ fontSize: "1.85rem", fontWeight: 900, color: "#111827", marginBottom: "0.75rem" }}>
                   {material.title}
                 </h1>
-                <p style={{ color: "#4b5563", marginBottom: "1.5rem", fontSize: "1.02rem" }}>
+                <p style={{ color: "#4b5563", marginBottom: "1.5rem", fontSize: "1rem" }}>
                   {material.description}
                 </p>
 
@@ -100,7 +127,7 @@ export default function MaterialDetailPage() {
                 >
                   <div style={{ display: "flex", alignItems: "center", gap: "0.5rem", marginBottom: "0.9rem", color: "#dd2b2b", fontWeight: 800 }}>
                     <BookOpen size={18} />
-                    <span>Nội dung bài giảng & Ghi chú ôn tập</span>
+                    <span>{vi ? "Nội dung bài học" : "Study notes"}</span>
                   </div>
                   <div className="fec-study-content">
                     {material.contentMarkdown || material.description}
@@ -109,13 +136,13 @@ export default function MaterialDetailPage() {
 
                 <div style={{ display: "flex", gap: "0.75rem", flexWrap: "wrap" }}>
                   <button type="button" className="fec-btn-primary" onClick={handleDownload}>
-                    <Download size={16} /> Tải xuống tài liệu
+                    <Download size={16} /> {vi ? "Tải xuống" : "Download"}
                   </button>
                   <Link href="/practice" className="fec-btn-secondary">
-                    <ClipboardCheck size={16} /> Làm Quiz kiểm tra ngay
+                    <ClipboardCheck size={16} /> {vi ? "Luyện tập Quiz" : "Take Quiz"}
                   </Link>
                   <Link href="/tutor" className="fec-btn-secondary">
-                    <Sparkles size={16} /> Hỏi Gia sư AI về bài này
+                    <Sparkles size={16} /> {vi ? "Hỏi Gia sư AI" : "Ask AI Tutor"}
                   </Link>
                 </div>
               </div>

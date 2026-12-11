@@ -51,7 +51,6 @@ export default function Activity() {
     <section className="activity-page">
       {/* Banner đầu trang Activity */}
       <div className="activity-header">
-        <span className="activity-badge">{t.activity.badge}</span>
         <h1 className="activity-title">
           {t.activity.title} <span className="highlight-text">{t.activity.titleHighlight}</span>
         </h1>

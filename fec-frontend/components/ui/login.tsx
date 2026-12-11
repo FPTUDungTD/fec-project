@@ -3,8 +3,10 @@
 import React, { useState, useId } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Eye, EyeOff, ArrowRight, KeyRound } from "lucide-react";
+import { Eye, EyeOff, ArrowRight, ArrowLeft, KeyRound } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
+import { useLanguage } from "@/context/LanguageContext";
+import LanguageSwitcher from "./LanguageSwitcher";
 import "./login.css";
 
 interface FormErrors {
@@ -15,6 +17,7 @@ interface FormErrors {
 export default function Login() {
   const router = useRouter();
   const { login } = useAuth();
+  const { t } = useLanguage();
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -34,17 +37,16 @@ export default function Login() {
     let msg = "";
 
     if (name === "email") {
-      const emailTrimmed = value.trim();
-      if (!emailTrimmed) {
-        msg = "Vui lòng nhập địa chỉ email hoặc username.";
+      if (!value.trim()) {
+        msg = t.auth.errors.emailRequired;
       }
     }
 
     if (name === "password") {
       if (!value) {
-        msg = "Vui lòng nhập mật khẩu.";
+        msg = t.auth.errors.passwordRequired;
       } else if (value.length < 6) {
-        msg = "Mật khẩu phải có ít nhất 6 ký tự.";
+        msg = t.auth.errors.passwordMin6;
       }
     }
 
@@ -89,9 +91,7 @@ export default function Login() {
         router.push("/dashboard");
       }
     } catch (err) {
-      setServerError(
-        err instanceof Error ? err.message : "Email hoặc mật khẩu không chính xác."
-      );
+      setServerError(err instanceof Error ? err.message : t.auth.errors.loginFailed);
     } finally {
       setIsLoading(false);
     }
@@ -100,22 +100,29 @@ export default function Login() {
   return (
     <div className="login-wrapper">
       <div className="login-card">
+        <div className="auth-topbar">
+          <Link href="/" className="auth-back-link">
+            <ArrowLeft size={15} strokeWidth={2.2} />
+            <span>{t.auth.back}</span>
+          </Link>
+          <LanguageSwitcher theme="light" />
+        </div>
+
         <header className="login-header">
-          <div className="badge">FPTU English Club</div>
-          <h1>Welcome to FEC Family</h1>
-          <p>Please enter your account details to continue</p>
+          <h1>{t.auth.loginTitle}</h1>
+          <p>{t.auth.loginSubtitle}</p>
         </header>
 
         {serverError && <div className="login-alert error">{serverError}</div>}
 
         <form className="login-form" onSubmit={handleSubmit} noValidate>
           <div className="form-group">
-            <label htmlFor={emailId}>Email Address</label>
+            <label htmlFor={emailId}>{t.auth.emailLabel}</label>
             <input
               type="email"
               id={emailId}
               name="email"
-              placeholder="admin@fec.fpt.edu.vn"
+              placeholder={t.auth.emailPlaceholder}
               value={formData.email}
               onChange={handleChange}
               onBlur={(e) => validateField("email", e.target.value)}
@@ -128,9 +135,9 @@ export default function Login() {
 
           <div className="form-group">
             <div className="form-label-row">
-              <label htmlFor={passwordId}>Password</label>
-              <Link href="/register" className="forgot-link">
-                New member?
+              <label htmlFor={passwordId}>{t.auth.passwordLabel}</label>
+              <Link href="/forgot-password" className="forgot-link">
+                {t.auth.forgotPassword}
               </Link>
             </div>
             <div className="password-input-wrapper">
@@ -138,7 +145,7 @@ export default function Login() {
                 type={showPassword ? "text" : "password"}
                 id={passwordId}
                 name="password"
-                placeholder="Nhập mật khẩu của bạn"
+                placeholder={t.auth.passwordPlaceholder}
                 value={formData.password}
                 onChange={handleChange}
                 onBlur={(e) => validateField("password", e.target.value)}
@@ -150,7 +157,7 @@ export default function Login() {
                 type="button"
                 className="toggle-password-btn"
                 onClick={() => setShowPassword(!showPassword)}
-                aria-label={showPassword ? "Ẩn mật khẩu" : "Hiện mật khẩu"}
+                aria-label={showPassword ? t.auth.hidePassword : t.auth.showPassword}
                 tabIndex={-1}
               >
                 {showPassword ? <EyeOff size={18} strokeWidth={2} /> : <Eye size={18} strokeWidth={2} />}
@@ -168,7 +175,7 @@ export default function Login() {
                 checked={formData.rememberMe}
                 onChange={handleChange}
               />
-              <span>Remember me</span>
+              <span>{t.auth.rememberMe}</span>
             </label>
           </div>
 
@@ -176,11 +183,11 @@ export default function Login() {
             {isLoading ? (
               <div className="spinner-wrapper">
                 <span className="spinner" />
-                <span>Đang xác thực JWT...</span>
+                <span>{t.auth.loggingIn}</span>
               </div>
             ) : (
               <div className="login-btn-content">
-                <span>Login</span>
+                <span>{t.auth.loginBtn}</span>
                 <ArrowRight size={17} strokeWidth={2.2} />
               </div>
             )}
@@ -188,7 +195,7 @@ export default function Login() {
         </form>
 
         <div className="divider">
-          <span>tài khoản demo nhanh</span>
+          <span>{t.auth.demoDivider}</span>
         </div>
 
         <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
@@ -199,7 +206,7 @@ export default function Login() {
             onClick={() => fillDemo("admin@fec.fpt.edu.vn", "Admin@123")}
           >
             <KeyRound size={14} color="#dd2b2b" />
-            <span>Admin Demo</span>
+            <span>Admin</span>
           </button>
           <button
             type="button"
@@ -208,12 +215,12 @@ export default function Login() {
             onClick={() => fillDemo("member@fec.fpt.edu.vn", "Member@123")}
           >
             <KeyRound size={14} color="#059669" />
-            <span>Member Demo</span>
+            <span>Member</span>
           </button>
         </div>
 
         <footer className="login-footer">
-          Don&apos;t have an account? <Link href="/register">Sign up now</Link>
+          {t.auth.noAccount} <Link href="/register">{t.auth.signUpLink}</Link>
         </footer>
       </div>
     </div>

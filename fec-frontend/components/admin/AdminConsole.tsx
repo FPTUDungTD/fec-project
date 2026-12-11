@@ -2,10 +2,13 @@
 
 import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
+import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
+import { useLanguage } from "@/context/LanguageContext";
 import { apiFetch, AuthUser, BACKEND_ORIGIN, resolveMediaUrl } from "@/lib/api";
 import QrScannerPanel from "./QrScannerPanel";
 import {
+  ArrowLeft,
   Users,
   FileCheck2,
   Calendar,
@@ -101,6 +104,9 @@ type AdminTab = "recruitment" | "users" | "events" | "checkin" | "materials";
 
 export default function AdminConsole() {
   const { user, isLoading, recruitment, refreshRecruitment } = useAuth();
+  const { locale } = useLanguage();
+  const vi = locale === "vi";
+  const router = useRouter();
   const [tab, setTab] = useState<AdminTab>("recruitment");
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [applications, setApplications] = useState<ApplicationItem[]>([]);
@@ -389,7 +395,7 @@ export default function AdminConsole() {
       <section className="fec-section">
         <div className="fec-container">
           <div className="fec-card" style={{ textAlign: "center", padding: "3rem" }}>
-            Đang kiểm tra quyền truy cập Admin...
+            {vi ? "Đang kiểm tra quyền truy cập..." : "Checking permissions..."}
           </div>
         </div>
       </section>
@@ -399,18 +405,25 @@ export default function AdminConsole() {
   if (!user || !isStaff) {
     return (
       <section className="fec-section">
-        <div className="fec-container" style={{ maxWidth: 620 }}>
+        <div className="fec-container" style={{ maxWidth: 580 }}>
           <div className="fec-card" style={{ textAlign: "center", padding: "3rem" }}>
             <h2 style={{ fontWeight: 900, color: "#b91c1c", marginBottom: "0.5rem" }}>
-              Khu Vực Dành Riêng Cho Ban Quản Trị (ADMIN / ORGANIZER)
+              {vi ? "Không có quyền truy cập" : "Access restricted"}
             </h2>
-            <p style={{ color: "#6b7280", marginBottom: "1.25rem" }}>
-              Vui lòng đăng nhập bằng tài khoản Quản trị viên (<code>admin@fec.fpt.edu.vn</code> /{" "}
-              <code>Admin@123</code>) để truy cập bảng điều khiển.
+            <p style={{ color: "#6b7280", marginBottom: "1.35rem", fontSize: "0.92rem" }}>
+              {vi
+                ? "Khu vực này chỉ dành cho Ban Quản trị (ADMIN / ORGANIZER)."
+                : "This area is restricted to Club Admins and Organizers."}
             </p>
-            <Link href="/login" className="fec-btn-primary">
-              Đến Trang Đăng Nhập
-            </Link>
+            <div style={{ display: "flex", justifyContent: "center", gap: "0.65rem", flexWrap: "wrap" }}>
+              <button type="button" className="fec-btn-secondary" onClick={() => router.back()}>
+                <ArrowLeft size={15} />
+                <span>{vi ? "Quay lại" : "Go back"}</span>
+              </button>
+              <Link href="/login" className="fec-btn-primary">
+                {vi ? "Đăng nhập" : "Log in"}
+              </Link>
+            </div>
           </div>
         </div>
       </section>
@@ -425,7 +438,7 @@ export default function AdminConsole() {
           <div className="fec-grid-4" style={{ marginBottom: "1.5rem" }}>
             <div className="fec-stat-card">
               <div>
-                <div className="fec-stat-label">Đơn Apply Chờ Duyệt</div>
+                <div className="fec-stat-label">{vi ? "Đơn chờ duyệt" : "Pending Applications"}</div>
                 <div className="fec-stat-value">{overview.pendingApplications}</div>
               </div>
               <div className="fec-stat-icon">
@@ -434,7 +447,7 @@ export default function AdminConsole() {
             </div>
             <div className="fec-stat-card">
               <div>
-                <div className="fec-stat-label">Tổng Tài Khoản Hệ Thống</div>
+                <div className="fec-stat-label">{vi ? "Tài khoản" : "Total Users"}</div>
                 <div className="fec-stat-value">{overview.totalUsers}</div>
               </div>
               <div className="fec-stat-icon">
@@ -443,7 +456,7 @@ export default function AdminConsole() {
             </div>
             <div className="fec-stat-card">
               <div>
-                <div className="fec-stat-label">Sự Kiện & Workshop</div>
+                <div className="fec-stat-label">{vi ? "Sự kiện" : "Events"}</div>
                 <div className="fec-stat-value">{overview.totalEvents}</div>
               </div>
               <div className="fec-stat-icon">
@@ -452,7 +465,7 @@ export default function AdminConsole() {
             </div>
             <div className="fec-stat-card">
               <div>
-                <div className="fec-stat-label">Chứng Chỉ PDF Đã Cấp</div>
+                <div className="fec-stat-label">{vi ? "Chứng chỉ" : "Certificates"}</div>
                 <div className="fec-stat-value">{overview.totalCertificates}</div>
               </div>
               <div className="fec-stat-icon">
@@ -472,7 +485,8 @@ export default function AdminConsole() {
               className={`fec-tab-btn ${tab === "recruitment" ? "active" : ""}`}
               onClick={() => setTab("recruitment")}
             >
-              <FileCheck2 size={16} /> Tuyển quân & Đơn Apply ({applications.filter((a) => a.status === "PENDING").length})
+              <FileCheck2 size={16} /> {vi ? "Tuyển thành viên" : "Recruitment"} (
+              {applications.filter((a) => a.status === "PENDING").length})
             </button>
           )}
           {isAdmin && (
@@ -481,7 +495,7 @@ export default function AdminConsole() {
               className={`fec-tab-btn ${tab === "users" ? "active" : ""}`}
               onClick={() => setTab("users")}
             >
-              <Users size={16} /> Thành viên & Phân quyền ({users.length})
+              <Users size={16} /> {vi ? "Thành viên" : "Users"} ({users.length})
             </button>
           )}
           <button
@@ -489,14 +503,14 @@ export default function AdminConsole() {
             className={`fec-tab-btn ${tab === "events" ? "active" : ""}`}
             onClick={() => setTab("events")}
           >
-            <Calendar size={16} /> Sự kiện & Chứng chỉ PDF ({events.length})
+            <Calendar size={16} /> {vi ? "Sự kiện" : "Events"} ({events.length})
           </button>
           <button
             type="button"
             className={`fec-tab-btn ${tab === "checkin" ? "active" : ""}`}
             onClick={() => setTab("checkin")}
           >
-            <QrCode size={16} /> Quét QR Check-in
+            <QrCode size={16} /> {vi ? "Quét QR" : "QR Check-in"}
           </button>
           {isAdmin && (
             <button
@@ -504,7 +518,7 @@ export default function AdminConsole() {
               className={`fec-tab-btn ${tab === "materials" ? "active" : ""}`}
               onClick={() => setTab("materials")}
             >
-              <BookOpen size={16} /> Kho Học liệu Training ({materials.length})
+              <BookOpen size={16} /> {vi ? "Tài liệu" : "Materials"} ({materials.length})
             </button>
           )}
         </div>

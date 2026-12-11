@@ -44,6 +44,33 @@
   backdrop-filter: blur(16px);
 }
 
+.register-topbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  margin-bottom: 20px;
+}
+
+.register-back-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.35rem;
+  font-size: 0.84rem;
+  font-weight: 600;
+  color: #475569;
+  text-decoration: none;
+  padding: 0.3rem 0.55rem;
+  margin-left: -0.55rem;
+  border-radius: 0.5rem;
+  transition: background-color 0.15s ease, color 0.15s ease;
+}
+
+.register-back-link:hover {
+  background-color: #f1f5f9;
+  color: #0f172a;
+}
+
 .register-header {
   text-align: center;
   margin-bottom: 24px;
