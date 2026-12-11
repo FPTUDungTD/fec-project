@@ -29,7 +29,7 @@ public class TokenStoreService {
 
     public TokenStoreService(
             @Autowired(required = false) StringRedisTemplate redisTemplate,
-            @Value("${spring.data.redis.host:}") String redisHost
+            @Value("${fec.redis.host:}") String redisHost
     ) {
         this.redisTemplate = redisTemplate;
         this.redisConfigured = redisTemplate != null && redisHost != null && !redisHost.isBlank();
