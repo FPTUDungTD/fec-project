@@ -68,4 +68,9 @@ public class CheckinCertificateController {
     public ResponseEntity<Map<String, Object>> verifyPublic(@PathVariable String code) {
         return ResponseEntity.ok(checkinCertificateService.verifyCertificatePublic(code));
     }
+
+    @GetMapping("/public/tickets/{code}")
+    public ResponseEntity<Map<String, Object>> getPublicTicket(@PathVariable String code) {
+        return ResponseEntity.ok(checkinCertificateService.getPublicTicketInfo(code));
+    }
 }

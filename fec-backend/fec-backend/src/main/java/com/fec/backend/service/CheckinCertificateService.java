@@ -45,19 +45,72 @@ public class CheckinCertificateService {
     private String frontendUrl;
 
     /**
+     * Extracts the raw UUID ticket code from any supported QR format:
+     * - Full web URL: https://.../checkin/<uuid> (or with query/trailing slash)
+     * - Legacy prefix: FEC-TICKET:<uuid>
+     * - Raw UUID: <uuid>
+     */
+    public String normalizeTicketCode(String rawTicketCode) {
+        if (rawTicketCode == null || rawTicketCode.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Mã vé QR không được để trống.");
+        }
+        String code = rawTicketCode.trim();
+        if (code.toUpperCase().startsWith("FEC-TICKET:")) {
+            code = code.substring("FEC-TICKET:".length()).trim();
+        } else {
+            int checkinIdx = code.toLowerCase().indexOf("/checkin/");
+            if (checkinIdx >= 0) {
+                code = code.substring(checkinIdx + "/checkin/".length());
+                int queryIdx = code.indexOf('?');
+                if (queryIdx >= 0) code = code.substring(0, queryIdx);
+                int hashIdx = code.indexOf('#');
+                if (hashIdx >= 0) code = code.substring(0, hashIdx);
+                code = code.replaceAll("/+$", "").trim();
+            }
+        }
+        if (code.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Mã vé QR không hợp lệ.");
+        }
+        return code;
+    }
+
+    public Map<String, Object> getPublicTicketInfo(String rawTicketCode) {
+        String code = normalizeTicketCode(rawTicketCode);
+        EventTicket ticket = ticketRepository.findByTicketCode(code)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Mã vé QR không tồn tại hoặc không hợp lệ."));
+
+        Map<String, Object> map = new LinkedHashMap<>();
+        map.put("ticketCode", ticket.getTicketCode());
+        map.put("valid", !"CANCELLED".equalsIgnoreCase(ticket.getStatus()));
+        map.put("status", ticket.getStatus());
+        map.put("attendeeName", ticket.getAttendeeName());
+        map.put("attendeeEmailMasked", maskEmail(ticket.getAttendeeEmail()));
+        map.put("studentId", ticket.getStudentId());
+        map.put("eventId", ticket.getEvent().getId());
+        map.put("eventTitle", ticket.getEvent().getTitle());
+        map.put("eventCategory", ticket.getEvent().getCategory());
+        map.put("eventDate", ticket.getEvent().getEventDate());
+        map.put("eventTime", ticket.getEvent().getTimeRange());
+        map.put("eventLocation", ticket.getEvent().getLocation());
+        map.put("checkedInAt", ticket.getCheckedInAt());
+        map.put("createdAt", ticket.getCreatedAt());
+        return map;
+    }
+
+    private String maskEmail(String email) {
+        if (email == null || !email.contains("@")) return "";
+        int at = email.indexOf('@');
+        if (at <= 2) return "***" + email.substring(at);
+        return email.substring(0, 2) + "***" + email.substring(at);
+    }
+
+    /**
      * Real-time Idempotent QR Check-in API.
      * Scanning the same valid ticket multiple times safely returns 200 OK with alreadyCheckedIn=true.
      */
     @Transactional
     public Map<String, Object> checkInTicket(String rawTicketCode, User staffUser) {
-        if (rawTicketCode == null || rawTicketCode.isBlank()) {
-            throw new ApiException(HttpStatus.BAD_REQUEST, "Mã vé QR không được để trống.");
-        }
-        String code = rawTicketCode.trim();
-        // Support QR payloads formatted as "FEC-TICKET:<uuid>" or raw "<uuid>"
-        if (code.toUpperCase().startsWith("FEC-TICKET:")) {
-            code = code.substring("FEC-TICKET:".length()).trim();
-        }
+        String code = normalizeTicketCode(rawTicketCode);
 
         EventTicket ticket = ticketRepository.findByTicketCode(code)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Mã vé QR không tồn tại hoặc không hợp lệ."));

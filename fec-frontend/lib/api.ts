@@ -11,6 +11,46 @@ export function resolveMediaUrl(url?: string | null): string | null {
   return `${BACKEND_ORIGIN}${url.startsWith("/") ? url : `/${url}`}`;
 }
 
+/**
+ * Builds a standard HTTPS URL for event ticket QR codes so native phone cameras
+ * (iOS Camera, Android Camera, Zalo, etc.) open the web ticket/check-in page
+ * directly instead of showing "no app can open this QR code".
+ */
+export function buildTicketQrUrl(ticketCode: string): string {
+  const cleanCode = encodeURIComponent(ticketCode.trim());
+  const origin =
+    typeof window !== "undefined" && window.location?.origin
+      ? window.location.origin
+      : (process.env.NEXT_PUBLIC_SITE_URL || "http://localhost:3000").replace(/\/+$/, "");
+  return `${origin}/checkin/${cleanCode}`;
+}
+
+/**
+ * Extracts a raw ticket code from a scanned QR payload (URL, legacy FEC-TICKET:, or raw UUID).
+ */
+export function extractTicketCode(raw: string): string {
+  let code = raw.trim();
+  if (!code) return "";
+  if (code.toUpperCase().startsWith("FEC-TICKET:")) {
+    return code.slice("FEC-TICKET:".length).trim();
+  }
+  const checkinIdx = code.toLowerCase().indexOf("/checkin/");
+  if (checkinIdx >= 0) {
+    code = code.slice(checkinIdx + "/checkin/".length);
+    const qIdx = code.indexOf("?");
+    if (qIdx >= 0) code = code.slice(0, qIdx);
+    const hIdx = code.indexOf("#");
+    if (hIdx >= 0) code = code.slice(0, hIdx);
+    code = code.replace(/\/+$/, "").trim();
+    try {
+      return decodeURIComponent(code);
+    } catch {
+      return code;
+    }
+  }
+  return code;
+}
+
 export interface AuthUser {
   userId: number;
   fullName: string;

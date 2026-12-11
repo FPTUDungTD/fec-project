@@ -1,7 +1,7 @@
 "use client";
 
 import React, { useEffect, useRef, useState } from "react";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, extractTicketCode } from "@/lib/api";
 import { useLanguage } from "@/context/LanguageContext";
 import { Camera, CameraOff, CheckCircle2, AlertTriangle, XCircle, QrCode } from "lucide-react";
 
@@ -26,7 +26,7 @@ export default function QrScannerPanel({ onCheckinSuccess }: { onCheckinSuccess?
   const lastScannedRef = useRef<{ code: string; at: number }>({ code: "", at: 0 });
 
   const performCheckin = async (rawCode: string) => {
-    const trimmed = rawCode.trim();
+    const trimmed = extractTicketCode(rawCode);
     if (!trimmed) return;
 
     // Prevent rapid double-firing from camera frames within 2.5 seconds

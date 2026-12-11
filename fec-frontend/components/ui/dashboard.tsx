@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import QRCode from "qrcode";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
-import { apiFetch, AuthUser, BACKEND_ORIGIN, DeepLinkItem } from "@/lib/api";
+import { apiFetch, AuthUser, BACKEND_ORIGIN, buildTicketQrUrl, DeepLinkItem } from "@/lib/api";
 import UserAvatar from "./UserAvatar";
 import {
   Award,
@@ -243,7 +243,7 @@ export default function DashboardView() {
       setQrUrl("");
       return;
     }
-    QRCode.toDataURL(`FEC-TICKET:${activeTicket.ticketCode}`, { width: 220, margin: 2 })
+    QRCode.toDataURL(buildTicketQrUrl(activeTicket.ticketCode), { width: 220, margin: 2 })
       .then(setQrUrl)
       .catch(() => {});
   }, [activeTicket]);

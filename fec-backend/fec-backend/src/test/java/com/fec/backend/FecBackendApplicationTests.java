@@ -160,11 +160,17 @@ class FecBackendApplicationTests {
                         .header("Authorization", "Bearer " + memberToken))
                 .andExpect(status().isConflict());
 
-        // 5. Idempotent QR Check-in (1st -> CHECKED_IN, 2nd -> ALREADY_CHECKED_IN)
+        // 5. Public Ticket QR Lookup + Idempotent QR Check-in (supports URL QR, legacy FEC-TICKET:, and raw UUID)
+        mockMvc.perform(get("/api/public/tickets/" + ticketCode))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.valid").value(true))
+                .andExpect(jsonPath("$.ticketCode").value(ticketCode))
+                .andExpect(jsonPath("$.status").value("REGISTERED"));
+
         mockMvc.perform(post("/api/checkin")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("ticketCode", ticketCode))))
+                        .content(objectMapper.writeValueAsString(Map.of("ticketCode", "https://fec.vercel.app/checkin/" + ticketCode))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("CHECKED_IN"))
                 .andExpect(jsonPath("$.alreadyCheckedIn").value(false));
@@ -172,7 +178,7 @@ class FecBackendApplicationTests {
         mockMvc.perform(post("/api/checkin")
                         .header("Authorization", "Bearer " + adminToken)
                         .contentType(MediaType.APPLICATION_JSON)
-                        .content(objectMapper.writeValueAsString(Map.of("ticketCode", ticketCode))))
+                        .content(objectMapper.writeValueAsString(Map.of("ticketCode", "FEC-TICKET:" + ticketCode))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.status").value("ALREADY_CHECKED_IN"))
                 .andExpect(jsonPath("$.alreadyCheckedIn").value(true));

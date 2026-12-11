@@ -94,7 +94,13 @@ export default function Login() {
     const slowTimer = window.setTimeout(() => setIsSlowRequest(true), 3500);
     try {
       const loggedInUser = await login(formData.email, formData.password);
-      if (loggedInUser.role === "ADMIN" || loggedInUser.role === "ORGANIZER") {
+      const nextParam =
+        typeof window !== "undefined"
+          ? new URLSearchParams(window.location.search).get("next")
+          : null;
+      if (nextParam && nextParam.startsWith("/") && !nextParam.startsWith("//")) {
+        router.push(nextParam);
+      } else if (loggedInUser.role === "ADMIN" || loggedInUser.role === "ORGANIZER") {
         router.push("/admin");
       } else {
         router.push("/dashboard");

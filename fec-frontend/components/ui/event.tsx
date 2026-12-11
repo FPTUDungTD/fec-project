@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, buildTicketQrUrl } from "@/lib/api";
 import {
   Users,
   Mic,
@@ -98,7 +98,7 @@ export default function Event() {
     let cancelled = false;
     import("qrcode")
       .then(({ default: QRCode }) =>
-        QRCode.toDataURL(`FEC-TICKET:${selectedTicket.ticketCode}`, {
+        QRCode.toDataURL(buildTicketQrUrl(selectedTicket.ticketCode), {
           width: 240,
           margin: 2,
           color: { dark: "#111827", light: "#ffffff" },
