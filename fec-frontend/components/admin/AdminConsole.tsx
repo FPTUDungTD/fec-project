@@ -5,7 +5,8 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
-import { apiFetch, AuthUser, BACKEND_ORIGIN, resolveMediaUrl } from "@/lib/api";
+import { apiFetch, AuthUser, BACKEND_ORIGIN } from "@/lib/api";
+import UserAvatar from "@/components/ui/UserAvatar";
 import QrScannerPanel from "./QrScannerPanel";
 import {
   ArrowLeft,
@@ -711,45 +712,17 @@ export default function AdminConsole() {
                   </tr>
                 </thead>
                 <tbody>
-                  {users.map((u) => {
-                    const uAvatar = resolveMediaUrl(u.avatarUrl);
-                    const uInitial = ((u.fullName || u.username || "U").trim()[0] || "U").toUpperCase();
-                    return (
+                  {users.map((u) => (
                     <tr key={u.userId}>
                       <td>
                         <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-                          {uAvatar ? (
-                            <img
-                              src={uAvatar}
-                              alt={u.fullName || u.username}
-                              style={{
-                                width: 32,
-                                height: 32,
-                                borderRadius: "50%",
-                                objectFit: "cover",
-                                border: "1px solid #e5e7eb",
-                                flexShrink: 0,
-                              }}
-                            />
-                          ) : (
-                            <span
-                              style={{
-                                width: 32,
-                                height: 32,
-                                borderRadius: "50%",
-                                background: "#fee2e2",
-                                color: "#b91c1c",
-                                fontSize: "0.78rem",
-                                fontWeight: 800,
-                                display: "inline-flex",
-                                alignItems: "center",
-                                justifyContent: "center",
-                                flexShrink: 0,
-                              }}
-                            >
-                              {uInitial}
-                            </span>
-                          )}
+                          <UserAvatar
+                            src={u.avatarUrl}
+                            name={u.fullName || u.username}
+                            size={32}
+                            border="1px solid #e5e7eb"
+                            variant="soft"
+                          />
                           <div>
                             <div style={{ fontWeight: 800 }}>{u.fullName || u.username}</div>
                             <div style={{ fontSize: "0.75rem", color: "#6b7280" }}>@{u.username}</div>
@@ -792,8 +765,7 @@ export default function AdminConsole() {
                         </button>
                       </td>
                     </tr>
-                    );
-                  })}
+                  ))}
                 </tbody>
               </table>
             </div>

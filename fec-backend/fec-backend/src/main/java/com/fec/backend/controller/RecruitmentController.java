@@ -93,26 +93,12 @@ public class RecruitmentController {
     }
 
     @GetMapping("/public/avatars/{fileName}")
-    public ResponseEntity<Resource> serveAvatar(@PathVariable String fileName) throws Exception {
-        Path path = authService.resolveAvatarFile(fileName);
-        Resource resource = new UrlResource(path.toUri());
-        String detected = Files.probeContentType(path);
-        MediaType mediaType;
-        if (detected != null) {
-            mediaType = MediaType.parseMediaType(detected);
-        } else {
-            String lower = fileName.toLowerCase();
-            if (lower.endsWith(".png")) mediaType = MediaType.IMAGE_PNG;
-            else if (lower.endsWith(".gif")) mediaType = MediaType.IMAGE_GIF;
-            else if (lower.endsWith(".webp")) mediaType = MediaType.parseMediaType("image/webp");
-            else if (lower.endsWith(".avif")) mediaType = MediaType.parseMediaType("image/avif");
-            else if (lower.endsWith(".bmp")) mediaType = MediaType.parseMediaType("image/bmp");
-            else mediaType = MediaType.IMAGE_JPEG;
-        }
+    public ResponseEntity<byte[]> serveAvatar(@PathVariable String fileName) {
+        AuthService.AvatarPayload payload = authService.loadAvatarBytes(fileName);
         return ResponseEntity.ok()
-                .contentType(mediaType)
+                .contentType(MediaType.parseMediaType(payload.contentType()))
                 .cacheControl(CacheControl.maxAge(1, TimeUnit.DAYS).cachePublic())
-                .body(resource);
+                .body(payload.bytes());
     }
 
     @PutMapping("/admin/settings/recruitment")

@@ -21,6 +21,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.nio.file.StandardCopyOption;
 import java.security.SecureRandom;
+import java.util.Base64;
 import java.util.LinkedHashMap;
 import java.util.Locale;
 import java.util.Map;
@@ -308,18 +309,21 @@ public class AuthService {
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy tài khoản."));
 
         try {
+            byte[] imageBytes = file.getBytes();
+            String resolvedMediaType = resolveAvatarMediaType(ext, contentType);
+
             Path avatarDir = Paths.get(storageDir, "avatars").toAbsolutePath().normalize();
             Files.createDirectories(avatarDir);
 
             String fileName = "avatar-" + user.getUserId() + "-" + UUID.randomUUID().toString().substring(0, 8) + "." + ext;
             Path target = avatarDir.resolve(fileName);
-            try (InputStream inputStream = file.getInputStream()) {
-                Files.copy(inputStream, target, StandardCopyOption.REPLACE_EXISTING);
-            }
+            Files.write(target, imageBytes);
 
             deleteOldLocalAvatar(user.getAvatarUrl(), avatarDir);
 
             user.setAvatarUrl("/api/public/avatars/" + fileName);
+            user.setAvatarData(Base64.getEncoder().encodeToString(imageBytes));
+            user.setAvatarContentType(resolvedMediaType);
             user = userRepository.save(user);
             return toUserDto(user);
         } catch (IOException ex) {
@@ -339,8 +343,59 @@ public class AuthService {
         deleteOldLocalAvatar(user.getAvatarUrl(), avatarDir);
 
         user.setAvatarUrl(null);
+        user.setAvatarData(null);
+        user.setAvatarContentType(null);
         user = userRepository.save(user);
         return toUserDto(user);
+    }
+
+    public record AvatarPayload(byte[] bytes, String contentType) {}
+
+    public AvatarPayload loadAvatarBytes(String fileName) {
+        if (fileName == null || fileName.contains("..") || fileName.contains("/") || fileName.contains("\\")) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Tên file ảnh không hợp lệ.");
+        }
+        Path path = Paths.get(storageDir, "avatars").toAbsolutePath().normalize().resolve(fileName);
+        if (Files.exists(path)) {
+            try {
+                String detected = Files.probeContentType(path);
+                String mediaType = resolveAvatarMediaType(extractExtension(fileName), detected);
+                return new AvatarPayload(Files.readAllBytes(path), mediaType);
+            } catch (IOException ignored) {
+                // Fall through to DB lookup
+            }
+        }
+
+        String avatarUrl = "/api/public/avatars/" + fileName;
+        User user = userRepository.findByAvatarUrl(avatarUrl)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy ảnh đại diện."));
+        if (user.getAvatarData() == null || user.getAvatarData().isBlank()) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy ảnh đại diện.");
+        }
+        byte[] bytes = Base64.getDecoder().decode(user.getAvatarData());
+        String mediaType = resolveAvatarMediaType(extractExtension(fileName), user.getAvatarContentType());
+        return new AvatarPayload(bytes, mediaType);
+    }
+
+    private String extractExtension(String fileName) {
+        int idx = fileName.lastIndexOf('.');
+        return idx >= 0 && idx < fileName.length() - 1
+                ? fileName.substring(idx + 1).toLowerCase(Locale.ROOT)
+                : "";
+    }
+
+    private String resolveAvatarMediaType(String ext, String hint) {
+        if (hint != null && hint.startsWith("image/")) {
+            return hint;
+        }
+        return switch (ext) {
+            case "png" -> "image/png";
+            case "gif" -> "image/gif";
+            case "webp" -> "image/webp";
+            case "avif" -> "image/avif";
+            case "bmp" -> "image/bmp";
+            default -> "image/jpeg";
+        };
     }
 
     public Path resolveAvatarFile(String fileName) {

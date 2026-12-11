@@ -40,6 +40,12 @@ public class User {
     @Column(name = "avatar_url", length = 500)
     private String avatarUrl;
 
+    @Column(name = "avatar_data", columnDefinition = "TEXT")
+    private String avatarData;
+
+    @Column(name = "avatar_content_type", length = 80)
+    private String avatarContentType;
+
     // Roles: ADMIN, ORGANIZER, MEMBER, GUEST, PENDING
     @Column(name = "role", nullable = false, length = 50)
     private String role;

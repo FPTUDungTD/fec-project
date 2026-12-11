@@ -5,7 +5,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
-import { resolveMediaUrl } from "@/lib/api";
+import UserAvatar from "./UserAvatar";
 import {
   Menu,
   X,
@@ -30,8 +30,6 @@ export default function Narbar() {
 
   const isApplyOpen = recruitment.recruitmentOpen;
   const showApplyButton = !isClubMember;
-  const avatarSrc = resolveMediaUrl(user?.avatarUrl);
-  const userInitial = ((user?.fullName || user?.username || "U").trim()[0] || "U").toUpperCase();
 
   useEffect(() => {
     if (!userMenuOpen) return;
@@ -99,15 +97,11 @@ export default function Narbar() {
                   aria-expanded={userMenuOpen}
                   aria-haspopup="menu"
                 >
-                  {avatarSrc ? (
-                    <img
-                      src={avatarSrc}
-                      alt={user.fullName || user.username}
-                      className="Header-user-avatar-img"
-                    />
-                  ) : (
-                    <span className="Header-user-avatar-fallback">{userInitial}</span>
-                  )}
+                  <UserAvatar
+                    src={user.avatarUrl}
+                    name={user.fullName || user.username}
+                    size={24}
+                  />
                   <span className="Header-user-name">{user.fullName || user.username}</span>
                   <ChevronDown
                     size={14}
@@ -207,6 +201,24 @@ export default function Narbar() {
       {/* Mobile Drawer */}
       {mobileMenuOpen && (
         <div className="mobile-menu-drawer">
+          {user && (
+            <div className="mobile-user-card">
+              <UserAvatar
+                src={user.avatarUrl}
+                name={user.fullName || user.username}
+                size={38}
+                twoLetters
+              />
+              <div className="mobile-user-meta">
+                <div className="mobile-user-name">{user.fullName || user.username}</div>
+                <div className="mobile-user-email">{user.email}</div>
+              </div>
+              <span className={`Header-role-tag role-${user.role.toLowerCase()}`}>
+                {user.role}
+              </span>
+            </div>
+          )}
+
           <div className="mobile-menu-links">
             <Link href="/" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
               {t.subnav.home}

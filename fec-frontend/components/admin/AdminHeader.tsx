@@ -6,7 +6,7 @@ import { useRouter } from "next/navigation";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import LanguageSwitcher from "@/components/ui/LanguageSwitcher";
-import { resolveMediaUrl } from "@/lib/api";
+import UserAvatar from "@/components/ui/UserAvatar";
 import { ArrowLeft, LogOut, ShieldCheck } from "lucide-react";
 
 export default function AdminHeader() {
@@ -14,8 +14,6 @@ export default function AdminHeader() {
   const { locale } = useLanguage();
   const vi = locale === "vi";
   const router = useRouter();
-  const avatarSrc = resolveMediaUrl(user?.avatarUrl);
-  const userInitial = ((user?.fullName || user?.username || "A").trim()[0] || "A").toUpperCase();
 
   const handleLogout = async () => {
     await logout();
@@ -97,36 +95,12 @@ export default function AdminHeader() {
                 fontWeight: 700,
               }}
             >
-              {avatarSrc ? (
-                <img
-                  src={avatarSrc}
-                  alt={user.fullName || user.username}
-                  style={{
-                    width: 26,
-                    height: 26,
-                    borderRadius: "50%",
-                    objectFit: "cover",
-                    border: "1.5px solid rgba(255,255,255,0.7)",
-                  }}
-                />
-              ) : (
-                <span
-                  style={{
-                    width: 26,
-                    height: 26,
-                    borderRadius: "50%",
-                    background: "#ffffff",
-                    color: "rgb(185, 28, 28)",
-                    fontSize: "0.75rem",
-                    fontWeight: 800,
-                    display: "inline-flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  {userInitial}
-                </span>
-              )}
+              <UserAvatar
+                src={user.avatarUrl}
+                name={user.fullName || user.username}
+                size={26}
+                variant="inverse"
+              />
               <span>{vi ? "Hồ sơ" : "Profile"}</span>
             </Link>
           )}

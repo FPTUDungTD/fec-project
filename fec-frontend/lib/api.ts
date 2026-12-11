@@ -133,10 +133,17 @@ export async function apiFetch<T = unknown>(
   }
 
   let res: Response;
+  const controller = new AbortController();
+  const timeoutId = setTimeout(() => controller.abort(), 60_000);
   try {
-    res = await fetch(url, { ...rest, headers });
-  } catch {
-    throw new Error("Không thể kết nối tới máy chủ Backend. Vui lòng kiểm tra Backend đã khởi chạy chưa.");
+    res = await fetch(url, { ...rest, headers, signal: rest.signal ?? controller.signal });
+  } catch (err) {
+    if (err instanceof DOMException && err.name === "AbortError") {
+      throw new Error("Máy chủ phản hồi quá lâu (timeout). Vui lòng thử lại sau giây lát.");
+    }
+    throw new Error("Không thể kết nối tới máy chủ Backend. Vui lòng thử lại sau giây lát.");
+  } finally {
+    clearTimeout(timeoutId);
   }
 
   if (res.status === 401 && auth && getRefreshToken()) {

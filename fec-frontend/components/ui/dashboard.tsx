@@ -6,7 +6,8 @@ import { useRouter } from "next/navigation";
 import QRCode from "qrcode";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
-import { apiFetch, AuthUser, BACKEND_ORIGIN, DeepLinkItem, resolveMediaUrl } from "@/lib/api";
+import { apiFetch, AuthUser, BACKEND_ORIGIN, DeepLinkItem } from "@/lib/api";
+import UserAvatar from "./UserAvatar";
 import {
   Award,
   BarChart3,
@@ -222,15 +223,6 @@ export default function DashboardView() {
     }
   };
 
-  const getInitials = (name?: string | null) => {
-    const clean = (name || "U").trim();
-    const parts = clean.split(/\s+/);
-    if (parts.length >= 2) {
-      return (parts[0][0] + parts[parts.length - 1][0]).toUpperCase();
-    }
-    return clean.slice(0, 2).toUpperCase();
-  };
-
   useEffect(() => {
     if (!user) return;
     Promise.all([
@@ -296,7 +288,7 @@ export default function DashboardView() {
     );
   }
 
-  const resolvedAvatar = resolveMediaUrl(user.avatarUrl);
+  const resolvedAvatar = user.avatarUrl;
 
   return (
     <section className="fec-section">
@@ -310,43 +302,18 @@ export default function DashboardView() {
             justifyContent: "space-between",
             alignItems: "center",
             flexWrap: "wrap",
-            gap: "1.25rem",
+            gap: "1rem",
           }}
         >
-          <div style={{ display: "flex", alignItems: "center", gap: "1.15rem", flexWrap: "wrap" }}>
+          <div style={{ display: "flex", alignItems: "center", gap: "1rem", flex: "1 1 260px", minWidth: 0 }}>
             <div style={{ position: "relative", width: 72, height: 72, flexShrink: 0 }}>
-              {resolvedAvatar ? (
-                <img
-                  src={resolvedAvatar}
-                  alt={user.fullName || user.username}
-                  style={{
-                    width: 72,
-                    height: 72,
-                    borderRadius: "50%",
-                    objectFit: "cover",
-                    border: "3px solid #fee2e2",
-                    display: "block",
-                  }}
-                />
-              ) : (
-                <div
-                  style={{
-                    width: 72,
-                    height: 72,
-                    borderRadius: "50%",
-                    background: "linear-gradient(135deg, rgb(221, 43, 43), rgb(185, 28, 28))",
-                    color: "#ffffff",
-                    fontWeight: 900,
-                    fontSize: "1.45rem",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                    border: "3px solid #fee2e2",
-                  }}
-                >
-                  {getInitials(user.fullName || user.username)}
-                </div>
-              )}
+              <UserAvatar
+                src={resolvedAvatar}
+                name={user.fullName || user.username}
+                size={72}
+                border="3px solid #fee2e2"
+                twoLetters
+              />
               <button
                 type="button"
                 onClick={() => avatarInputRef.current?.click()}
@@ -356,6 +323,7 @@ export default function DashboardView() {
                   position: "absolute",
                   right: -2,
                   bottom: -2,
+                  zIndex: 2,
                   width: 26,
                   height: 26,
                   borderRadius: "50%",
@@ -380,12 +348,28 @@ export default function DashboardView() {
               />
             </div>
 
-            <div>
-              <h1 className="fec-title" style={{ fontSize: "1.65rem", marginBottom: "0.25rem", textAlign: "left" }}>
+            <div style={{ minWidth: 0, flex: 1 }}>
+              <h1
+                className="fec-title"
+                style={{
+                  fontSize: "1.5rem",
+                  marginBottom: "0.25rem",
+                  textAlign: "left",
+                  overflowWrap: "anywhere",
+                }}
+              >
                 {vi ? "Xin chào, " : "Hi, "}
                 <span className="accent">{user.fullName || user.username}</span>
               </h1>
-              <p className="fec-subtitle" style={{ margin: 0, textAlign: "left", fontSize: "0.88rem" }}>
+              <p
+                className="fec-subtitle"
+                style={{
+                  margin: 0,
+                  textAlign: "left",
+                  fontSize: "0.86rem",
+                  overflowWrap: "anywhere",
+                }}
+              >
                 <strong>@{user.username}</strong> • {user.email} • <strong>{user.role}</strong>
                 {user.studentId ? ` • ${user.studentId}` : ""}
                 {user.department ? ` • ${user.department}` : ""}
@@ -443,31 +427,14 @@ export default function DashboardView() {
                 marginBottom: "1.15rem",
               }}
             >
-              {resolvedAvatar ? (
-                <img
-                  src={resolvedAvatar}
-                  alt="Avatar preview"
-                  style={{ width: 60, height: 60, borderRadius: "50%", objectFit: "cover", border: "2px solid #e5e7eb" }}
-                />
-              ) : (
-                <div
-                  style={{
-                    width: 60,
-                    height: 60,
-                    borderRadius: "50%",
-                    background: "linear-gradient(135deg, rgb(221, 43, 43), rgb(185, 28, 28))",
-                    color: "#ffffff",
-                    fontWeight: 800,
-                    fontSize: "1.2rem",
-                    display: "flex",
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  {getInitials(user.fullName || user.username)}
-                </div>
-              )}
-              <div style={{ flex: 1, minWidth: 200 }}>
+              <UserAvatar
+                src={resolvedAvatar}
+                name={user.fullName || user.username}
+                size={60}
+                border="2px solid #e5e7eb"
+                twoLetters
+              />
+              <div style={{ flex: 1, minWidth: 0 }}>
                 <div style={{ fontWeight: 700, fontSize: "0.9rem", marginBottom: "0.15rem" }}>
                   {vi ? "Ảnh đại diện" : "Profile photo"}
                 </div>

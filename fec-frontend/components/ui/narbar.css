@@ -466,6 +466,38 @@
   cursor: pointer;
 }
 
+.mobile-user-card {
+  display: flex;
+  align-items: center;
+  gap: 0.7rem;
+  padding: 0.7rem 0.85rem;
+  border-radius: 0.65rem;
+  background-color: #f8fafc;
+  border: 1px solid #e2e8f0;
+}
+
+.mobile-user-meta {
+  flex: 1;
+  min-width: 0;
+}
+
+.mobile-user-name {
+  font-size: 0.9rem;
+  font-weight: 700;
+  color: #111827;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.mobile-user-email {
+  font-size: 0.76rem;
+  color: #64748b;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
 .Header-user-name {
   font-size: 0.82rem;
   font-weight: 700;

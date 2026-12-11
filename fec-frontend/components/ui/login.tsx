@@ -1,11 +1,12 @@
 "use client";
 
-import React, { useState, useId } from "react";
+import React, { useState, useId, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { Eye, EyeOff, ArrowRight, ArrowLeft, KeyRound } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
+import { API_BASE } from "@/lib/api";
 import LanguageSwitcher from "./LanguageSwitcher";
 import "./login.css";
 
@@ -17,7 +18,7 @@ interface FormErrors {
 export default function Login() {
   const router = useRouter();
   const { login } = useAuth();
-  const { t } = useLanguage();
+  const { t, locale } = useLanguage();
   const [formData, setFormData] = useState({
     email: "",
     password: "",
@@ -27,7 +28,13 @@ export default function Login() {
   const [errors, setErrors] = useState<FormErrors>({});
   const [showPassword, setShowPassword] = useState(false);
   const [isLoading, setIsLoading] = useState(false);
+  const [isSlowRequest, setIsSlowRequest] = useState(false);
   const [serverError, setServerError] = useState("");
+
+  // Pre-warm backend server (helps Render free-tier wake up while user types)
+  useEffect(() => {
+    fetch(`${API_BASE}/health`, { method: "GET", cache: "no-store" }).catch(() => {});
+  }, []);
 
   const emailId = useId();
   const passwordId = useId();
@@ -83,6 +90,8 @@ export default function Login() {
     }
 
     setIsLoading(true);
+    setIsSlowRequest(false);
+    const slowTimer = window.setTimeout(() => setIsSlowRequest(true), 3500);
     try {
       const loggedInUser = await login(formData.email, formData.password);
       if (loggedInUser.role === "ADMIN" || loggedInUser.role === "ORGANIZER") {
@@ -93,6 +102,8 @@ export default function Login() {
     } catch (err) {
       setServerError(err instanceof Error ? err.message : t.auth.errors.loginFailed);
     } finally {
+      window.clearTimeout(slowTimer);
+      setIsSlowRequest(false);
       setIsLoading(false);
     }
   };
@@ -192,6 +203,14 @@ export default function Login() {
               </div>
             )}
           </button>
+
+          {isSlowRequest && (
+            <p style={{ fontSize: "0.78rem", color: "#64748b", textAlign: "center", marginTop: "-4px" }}>
+              {locale === "vi"
+                ? "Máy chủ đang khởi động lại (có thể mất 20–40 giây ở lần đầu), vui lòng đợi..."
+                : "Server is waking up (first request may take 20–40s), please wait..."}
+            </p>
+          )}
         </form>
 
         <div className="divider">
