@@ -368,5 +368,56 @@ class FecBackendApplicationTests {
                         .header("Authorization", "Bearer " + guestToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.avatarUrl").isNotEmpty());
+
+        // 14. Lightweight user listing + Material file upload/list/download/update/delete without blob bloat
+        mockMvc.perform(get("/api/admin/users")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].email").isNotEmpty());
+
+        MockMultipartFile pdfMaterial = new MockMultipartFile(
+                "file",
+                "grammar-guide.pdf",
+                "application/pdf",
+                "%PDF-1.4 sample material content".getBytes()
+        );
+        MvcResult uploadMatRes = mockMvc.perform(multipart("/api/admin/materials/upload")
+                        .file(pdfMaterial)
+                        .param("title", "Lightweight Upload Test")
+                        .param("category", "grammar")
+                        .param("department", "ACADEMIC")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.hasFile").value(true))
+                .andExpect(jsonPath("$.fileUrl").isNotEmpty())
+                .andReturn();
+        long uploadedMatId = objectMapper.readTree(uploadMatRes.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(get("/api/materials"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].title").isNotEmpty());
+
+        mockMvc.perform(get("/api/materials/" + uploadedMatId + "/file"))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF));
+
+        mockMvc.perform(put("/api/admin/materials/" + uploadedMatId)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "title", "Lightweight Upload Test Updated",
+                                "description", "Updated desc",
+                                "category", "grammar",
+                                "department", "ACADEMIC",
+                                "format", "PDF",
+                                "level", "Trung cấp"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Lightweight Upload Test Updated"))
+                .andExpect(jsonPath("$.hasFile").value(true));
+
+        mockMvc.perform(delete("/api/admin/materials/" + uploadedMatId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
     }
 }

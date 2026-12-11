@@ -59,6 +59,40 @@ public class User {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
+    /**
+     * Lightweight constructor used by auth & listing JPQL queries so requests
+     * never pull multi-megabyte Base64 avatar_data blobs from PostgreSQL.
+     */
+    public User(
+            Long userId,
+            String fullName,
+            String username,
+            String email,
+            String password,
+            String studentId,
+            String phone,
+            String department,
+            String avatarUrl,
+            String role,
+            boolean state,
+            String activationToken,
+            LocalDateTime createdAt
+    ) {
+        this.userId = userId;
+        this.fullName = fullName;
+        this.username = username;
+        this.email = email;
+        this.password = password;
+        this.studentId = studentId;
+        this.phone = phone;
+        this.department = department;
+        this.avatarUrl = avatarUrl;
+        this.role = role;
+        this.state = state;
+        this.activationToken = activationToken;
+        this.createdAt = createdAt;
+    }
+
     @PrePersist
     public void prePersist() {
         if (createdAt == null) {

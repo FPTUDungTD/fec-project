@@ -32,7 +32,7 @@ public class MaterialService {
     private String storageDir;
 
     public List<Map<String, Object>> listMaterials(String category, String department, String search, String topicKey) {
-        return materialRepository.findAllByOrderByCreatedAtDesc().stream()
+        return materialRepository.findAllMetadataOrderByCreatedAtDesc().stream()
                 .filter(m -> category == null || category.isBlank() || "all".equalsIgnoreCase(category)
                         || m.getCategory().equalsIgnoreCase(category))
                 .filter(m -> department == null || department.isBlank() || "ALL".equalsIgnoreCase(department)
@@ -51,17 +51,19 @@ public class MaterialService {
     }
 
     public Map<String, Object> getMaterialById(Long id) {
-        LearningMaterial m = materialRepository.findById(id)
+        LearningMaterial m = materialRepository.findMetadataById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy tài liệu học tập."));
         return toMaterialDto(m);
     }
 
     @Transactional
     public Map<String, Object> recordDownload(Long id) {
-        LearningMaterial m = materialRepository.findById(id)
+        int updated = materialRepository.incrementDownloads(id);
+        if (updated == 0) {
+            throw new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy tài liệu.");
+        }
+        LearningMaterial m = materialRepository.findMetadataById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy tài liệu."));
-        m.setDownloads(m.getDownloads() + 1);
-        m = materialRepository.save(m);
         return toMaterialDto(m);
     }
 
@@ -149,8 +151,9 @@ public class MaterialService {
             } catch (IOException ignored) {
                 // DB holds authoritative copy for ephemeral filesystems
             }
-            material.setFileUrl("/api/materials/" + material.getId() + "/file");
-            material = materialRepository.save(material);
+            String fileUrl = "/api/materials/" + material.getId() + "/file";
+            materialRepository.updateFileUrl(material.getId(), fileUrl);
+            material.setFileUrl(fileUrl);
         }
 
         return toMaterialDto(material);
@@ -160,7 +163,7 @@ public class MaterialService {
 
     @Transactional
     public MaterialFilePayload loadMaterialFile(Long id) {
-        LearningMaterial m = materialRepository.findById(id)
+        LearningMaterial m = materialRepository.findMetadataById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy tài liệu."));
 
         String safeName = m.getFileName() != null && !m.getFileName().isBlank()
@@ -168,19 +171,26 @@ public class MaterialService {
                 : "FEC-Material-" + m.getId() + ".pdf";
         String contentType = resolveContentType(extractExtension(safeName), m.getFileContentType());
 
+        Path matDir = Paths.get(storageDir, "materials").toAbsolutePath().normalize();
+        Path diskFile = matDir.resolve("mat-" + m.getId() + "-" + safeName);
+
         byte[] bytes = null;
-        if (m.getFileData() != null && !m.getFileData().isBlank()) {
-            bytes = Base64.getDecoder().decode(m.getFileData());
-        } else {
-            Path diskFile = Paths.get(storageDir, "materials")
-                    .toAbsolutePath()
-                    .normalize()
-                    .resolve("mat-" + m.getId() + "-" + safeName);
-            if (Files.exists(diskFile)) {
+        if (Files.exists(diskFile)) {
+            try {
+                bytes = Files.readAllBytes(diskFile);
+            } catch (IOException ignored) {
+                // Fall back to DB copy
+            }
+        }
+        if (bytes == null) {
+            String base64 = materialRepository.findFileDataById(id).orElse(null);
+            if (base64 != null && !base64.isBlank()) {
+                bytes = Base64.getDecoder().decode(base64);
                 try {
-                    bytes = Files.readAllBytes(diskFile);
+                    Files.createDirectories(matDir);
+                    Files.write(diskFile, bytes);
                 } catch (IOException ignored) {
-                    // ignore
+                    // Best-effort local disk cache
                 }
             }
         }
@@ -189,34 +199,39 @@ public class MaterialService {
             throw new ApiException(HttpStatus.NOT_FOUND, "Tài liệu này không có file đính kèm.");
         }
 
-        m.setDownloads(m.getDownloads() + 1);
-        materialRepository.save(m);
+        materialRepository.incrementDownloads(id);
 
         return new MaterialFilePayload(bytes, safeName, contentType);
     }
 
     @Transactional
     public Map<String, Object> updateMaterial(Long id, LearningMaterial updated) {
-        LearningMaterial existing = materialRepository.findById(id)
+        LearningMaterial existing = materialRepository.findMetadataById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy tài liệu."));
-        existing.setTitle(updated.getTitle());
-        existing.setDescription(updated.getDescription());
-        existing.setCategory(updated.getCategory());
-        existing.setDepartment(updated.getDepartment() != null ? updated.getDepartment() : existing.getDepartment());
-        existing.setFormat(updated.getFormat() != null ? updated.getFormat() : existing.getFormat());
-        existing.setLevel(updated.getLevel());
-        existing.setFileSize(updated.getFileSize());
-        existing.setFileUrl(updated.getFileUrl());
-        existing.setContentMarkdown(updated.getContentMarkdown());
-        existing.setTags(updated.getTags());
-        existing.setTopicKey(updated.getTopicKey());
-        existing.setMemberOnly(updated.isMemberOnly());
-        return toMaterialDto(materialRepository.save(existing));
+        String department = updated.getDepartment() != null ? updated.getDepartment() : existing.getDepartment();
+        String format = updated.getFormat() != null ? updated.getFormat() : existing.getFormat();
+        String fileUrl = updated.getFileUrl() != null ? updated.getFileUrl() : existing.getFileUrl();
+        materialRepository.updateMetadata(
+                id,
+                updated.getTitle(),
+                updated.getDescription(),
+                updated.getCategory(),
+                department,
+                format,
+                updated.getLevel(),
+                updated.getFileSize(),
+                fileUrl,
+                updated.getContentMarkdown(),
+                updated.getTags(),
+                updated.getTopicKey(),
+                updated.isMemberOnly()
+        );
+        return getMaterialById(id);
     }
 
     @Transactional
     public void deleteMaterial(Long id) {
-        LearningMaterial existing = materialRepository.findById(id)
+        LearningMaterial existing = materialRepository.findMetadataById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy tài liệu."));
         if (existing.getFileName() != null) {
             try {
@@ -229,7 +244,7 @@ public class MaterialService {
                 // ignore cleanup
             }
         }
-        materialRepository.delete(existing);
+        materialRepository.deleteById(id);
     }
 
     private String sanitizeFileName(String raw) {

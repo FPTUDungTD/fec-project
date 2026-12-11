@@ -2,6 +2,7 @@
 
 import React, { createContext, useContext, useState, useEffect, useCallback } from "react";
 import {
+  ApiError,
   apiFetch,
   AuthResponse,
   AuthUser,
@@ -9,6 +10,7 @@ import {
   getAccessToken,
   getStoredUser,
   persistAuth,
+  warmUpBackend,
 } from "@/lib/api";
 
 interface RecruitmentInfo {
@@ -71,9 +73,12 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       if (typeof window !== "undefined") {
         localStorage.setItem("fec_user", JSON.stringify(me));
       }
-    } catch {
-      clearAuth();
-      setUser(null);
+    } catch (err) {
+      // Only clear stored session on real authentication failures, not cold-start timeouts/network hiccups
+      if (err instanceof ApiError && (err.status === 401 || err.status === 403)) {
+        clearAuth();
+        setUser(null);
+      }
     } finally {
       setIsLoading(false);
     }
@@ -82,8 +87,18 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   useEffect(() => {
     const cached = getStoredUser();
     if (cached) setUser(cached);
+    warmUpBackend();
     refreshUser();
     refreshRecruitment();
+
+    // Keep Render free-tier warm while user actively keeps the app open
+    const keepAliveId = window.setInterval(() => {
+      if (document.visibilityState === "visible") {
+        warmUpBackend(true);
+      }
+    }, 10 * 60 * 1000);
+
+    return () => window.clearInterval(keepAliveId);
   }, [refreshUser, refreshRecruitment]);
 
   const login = async (email: string, password: string): Promise<AuthUser> => {

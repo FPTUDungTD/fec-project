@@ -92,7 +92,7 @@ public class QuizService {
     ) {
         Quiz quiz = quizRepository.findById(quizId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy đề Quiz."));
-        List<LearningMaterial> allMaterials = materialRepository.findAll();
+        List<LearningMaterial> allMaterials = materialRepository.findAllMetadataOrderByCreatedAtDesc();
 
         int total = quiz.getQuestions().size();
         double earnedPoints = 0.0;

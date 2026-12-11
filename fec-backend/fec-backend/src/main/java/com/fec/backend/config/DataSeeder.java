@@ -44,6 +44,7 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private void seedRoles() {
+        if (roleRepository.count() >= 5) return;
         List<String[]> roles = List.of(
                 new String[]{"ADMIN", "Ban Chủ nhiệm & Quản trị hệ thống FEC"},
                 new String[]{"ORGANIZER", "Ban Tổ chức sự kiện & Check-in QR"},
@@ -59,6 +60,9 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private User seedUsers() {
+        if (userRepository.count() >= 3) {
+            return userRepository.findLightByEmailIgnoreCase("admin@fec.fpt.edu.vn").orElse(null);
+        }
         User admin = userRepository.findByEmailIgnoreCase("admin@fec.fpt.edu.vn").orElseGet(() ->
                 userRepository.save(User.builder()
                         .fullName("Nguyễn Minh Quân (FEC Admin)")
@@ -105,25 +109,27 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private void seedSettings(User admin) {
+        if (settingRepository.count() >= 3) return;
+        String updatedBy = admin != null ? admin.getEmail() : "admin@fec.fpt.edu.vn";
         if (!settingRepository.existsById(RecruitmentService.KEY_RECRUITMENT_OPEN)) {
             settingRepository.save(SystemSetting.builder()
                     .settingKey(RecruitmentService.KEY_RECRUITMENT_OPEN)
                     .settingValue("true")
-                    .updatedBy(admin.getEmail())
+                    .updatedBy(updatedBy)
                     .build());
         }
         if (!settingRepository.existsById(RecruitmentService.KEY_RECRUITMENT_TITLE)) {
             settingRepository.save(SystemSetting.builder()
                     .settingKey(RecruitmentService.KEY_RECRUITMENT_TITLE)
                     .settingValue("Mùa Tuyển Quân FEC Gen 2026")
-                    .updatedBy(admin.getEmail())
+                    .updatedBy(updatedBy)
                     .build());
         }
         if (!settingRepository.existsById(RecruitmentService.KEY_RECRUITMENT_DEADLINE)) {
             settingRepository.save(SystemSetting.builder()
                     .settingKey(RecruitmentService.KEY_RECRUITMENT_DEADLINE)
                     .settingValue("31/12/2026")
-                    .updatedBy(admin.getEmail())
+                    .updatedBy(updatedBy)
                     .build());
         }
     }

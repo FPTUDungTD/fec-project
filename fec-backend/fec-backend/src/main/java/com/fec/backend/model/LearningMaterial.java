@@ -73,6 +73,48 @@ public class LearningMaterial {
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
 
+    /**
+     * Lightweight constructor used by metadata-only JPQL projections so list/detail/AI queries
+     * never pull multi-megabyte Base64 file_data blobs over the database connection.
+     */
+    public LearningMaterial(
+            Long id,
+            String title,
+            String description,
+            String category,
+            String department,
+            String format,
+            String level,
+            String fileSize,
+            String fileUrl,
+            String fileName,
+            String fileContentType,
+            String contentMarkdown,
+            String tags,
+            String topicKey,
+            int downloads,
+            boolean memberOnly,
+            LocalDateTime createdAt
+    ) {
+        this.id = id;
+        this.title = title;
+        this.description = description;
+        this.category = category;
+        this.department = department;
+        this.format = format;
+        this.level = level;
+        this.fileSize = fileSize;
+        this.fileUrl = fileUrl;
+        this.fileName = fileName;
+        this.fileContentType = fileContentType;
+        this.contentMarkdown = contentMarkdown;
+        this.tags = tags;
+        this.topicKey = topicKey;
+        this.downloads = downloads;
+        this.memberOnly = memberOnly;
+        this.createdAt = createdAt;
+    }
+
     @PrePersist
     public void prePersist() {
         if (createdAt == null) createdAt = LocalDateTime.now();

@@ -6,7 +6,7 @@ import Link from "next/link";
 import { Eye, EyeOff, ArrowRight, ArrowLeft, KeyRound } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
-import { API_BASE } from "@/lib/api";
+import { warmUpBackend } from "@/lib/api";
 import LanguageSwitcher from "./LanguageSwitcher";
 import "./login.css";
 
@@ -33,7 +33,7 @@ export default function Login() {
 
   // Pre-warm backend server (helps Render free-tier wake up while user types)
   useEffect(() => {
-    fetch(`${API_BASE}/health`, { method: "GET", cache: "no-store" }).catch(() => {});
+    warmUpBackend();
   }, []);
 
   const emailId = useId();

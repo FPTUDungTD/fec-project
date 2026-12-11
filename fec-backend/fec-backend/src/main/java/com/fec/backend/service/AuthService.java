@@ -73,8 +73,8 @@ public class AuthService {
 
     public Map<String, Object> login(String emailOrUsername, String password) {
         String identifier = emailOrUsername.trim();
-        User user = userRepository.findByEmailIgnoreCase(identifier)
-                .or(() -> userRepository.findByUsernameIgnoreCase(identifier))
+        User user = userRepository.findLightByEmailIgnoreCase(identifier)
+                .or(() -> userRepository.findLightByUsernameIgnoreCase(identifier))
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Email hoặc mật khẩu không chính xác."));
 
         if (!user.isState()) {
@@ -108,7 +108,7 @@ public class AuthService {
             throw new ApiException(HttpStatus.UNAUTHORIZED, "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại.");
         }
 
-        User user = userRepository.findByEmailIgnoreCase(email)
+        User user = userRepository.findLightByEmailIgnoreCase(email)
                 .orElseThrow(() -> new ApiException(HttpStatus.UNAUTHORIZED, "Tài khoản không tồn tại."));
         if (!user.isState()) {
             throw new ApiException(HttpStatus.FORBIDDEN, "Tài khoản đang bị khóa.");
@@ -128,7 +128,7 @@ public class AuthService {
             throw new ApiException(HttpStatus.BAD_REQUEST, "Vui lòng nhập địa chỉ email.");
         }
         String cleanEmail = email.trim().toLowerCase(Locale.ROOT);
-        User user = userRepository.findByEmailIgnoreCase(cleanEmail)
+        User user = userRepository.findLightByEmailIgnoreCase(cleanEmail)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy tài khoản với email này."));
 
         if (!user.isState()) {
@@ -367,13 +367,19 @@ public class AuthService {
         }
 
         String avatarUrl = "/api/public/avatars/" + fileName;
-        User user = userRepository.findByAvatarUrl(avatarUrl)
+        UserRepository.AvatarBlobProjection blob = userRepository.findAvatarBlobByAvatarUrl(avatarUrl)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy ảnh đại diện."));
-        if (user.getAvatarData() == null || user.getAvatarData().isBlank()) {
+        if (blob.getAvatarData() == null || blob.getAvatarData().isBlank()) {
             throw new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy ảnh đại diện.");
         }
-        byte[] bytes = Base64.getDecoder().decode(user.getAvatarData());
-        String mediaType = resolveAvatarMediaType(extractExtension(fileName), user.getAvatarContentType());
+        byte[] bytes = Base64.getDecoder().decode(blob.getAvatarData());
+        try {
+            Files.createDirectories(path.getParent());
+            Files.write(path, bytes);
+        } catch (IOException ignored) {
+            // Best-effort local disk cache
+        }
+        String mediaType = resolveAvatarMediaType(extractExtension(fileName), blob.getAvatarContentType());
         return new AvatarPayload(bytes, mediaType);
     }
 

@@ -47,7 +47,7 @@ public class JwtAuthenticationFilter extends OncePerRequestFilter {
                     && "ACCESS".equals(tokenType)
                     && SecurityContextHolder.getContext().getAuthentication() == null) {
 
-                Optional<User> userOpt = userRepository.findByEmailIgnoreCase(email);
+                Optional<User> userOpt = userRepository.findLightByEmailIgnoreCase(email);
                 if (userOpt.isPresent()) {
                     User user = userOpt.get();
                     if (user.isState() && jwtService.isTokenValid(jwt, user.getEmail())) {

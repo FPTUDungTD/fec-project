@@ -267,7 +267,7 @@ public class RecruitmentService {
     }
 
     public List<Map<String, Object>> getAllUsers() {
-        return userRepository.findAllByOrderByCreatedAtDesc().stream()
+        return userRepository.findAllLightOrderByCreatedAtDesc().stream()
                 .map(authService::toUserDto)
                 .toList();
     }

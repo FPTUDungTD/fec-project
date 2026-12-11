@@ -32,7 +32,14 @@ public class EventService {
                     .forEach(t -> myTicketsByEvent.put(t.getEvent().getId(), t));
         }
 
-        return events.stream().map(evt -> toEventDto(evt, myTicketsByEvent.get(evt.getId()))).toList();
+        Map<Long, Long> checkedInCounts = new HashMap<>();
+        for (Object[] row : ticketRepository.countGroupedByEventIdAndStatus("CHECKED_IN")) {
+            checkedInCounts.put(((Number) row[0]).longValue(), ((Number) row[1]).longValue());
+        }
+
+        return events.stream()
+                .map(evt -> toEventDto(evt, myTicketsByEvent.get(evt.getId()), checkedInCounts.getOrDefault(evt.getId(), 0L)))
+                .toList();
     }
 
     @Transactional
@@ -172,6 +179,10 @@ public class EventService {
     }
 
     public Map<String, Object> toEventDto(Event evt, EventTicket myTicket) {
+        return toEventDto(evt, myTicket, ticketRepository.countByEventIdAndStatus(evt.getId(), "CHECKED_IN"));
+    }
+
+    public Map<String, Object> toEventDto(Event evt, EventTicket myTicket, long checkedInCount) {
         Map<String, Object> map = new LinkedHashMap<>();
         map.put("id", evt.getId());
         map.put("title", evt.getTitle());
@@ -185,7 +196,7 @@ public class EventService {
         map.put("registeredCount", evt.getRegisteredCount());
         map.put("remainingSeats", Math.max(0, evt.getMaxCapacity() - evt.getRegisteredCount()));
         map.put("status", evt.getStatus());
-        map.put("checkedInCount", ticketRepository.countByEventIdAndStatus(evt.getId(), "CHECKED_IN"));
+        map.put("checkedInCount", checkedInCount);
         map.put("myTicket", myTicket != null ? toTicketDto(myTicket) : null);
         return map;
     }

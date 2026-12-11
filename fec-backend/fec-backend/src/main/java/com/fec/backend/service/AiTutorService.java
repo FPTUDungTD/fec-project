@@ -8,9 +8,11 @@ import lombok.RequiredArgsConstructor;
 import lombok.extern.slf4j.Slf4j;
 import org.springframework.beans.factory.annotation.Value;
 import org.springframework.http.MediaType;
+import org.springframework.http.client.SimpleClientHttpRequestFactory;
 import org.springframework.stereotype.Service;
 import org.springframework.web.client.RestClient;
 
+import java.time.Duration;
 import java.util.*;
 import java.util.regex.Pattern;
 
@@ -18,6 +20,15 @@ import java.util.regex.Pattern;
 @Slf4j
 @RequiredArgsConstructor
 public class AiTutorService {
+
+    private static final RestClient LLM_REST_CLIENT = buildLlmRestClient();
+
+    private static RestClient buildLlmRestClient() {
+        SimpleClientHttpRequestFactory factory = new SimpleClientHttpRequestFactory();
+        factory.setConnectTimeout(Duration.ofSeconds(5));
+        factory.setReadTimeout(Duration.ofSeconds(15));
+        return RestClient.builder().requestFactory(factory).build();
+    }
 
     private final LearningMaterialRepository materialRepository;
     private final QuizAttemptRepository quizAttemptRepository;
@@ -42,7 +53,7 @@ public class AiTutorService {
      * 24/7 English Tutor Chat with automatic Knowledge-Gap & Material Deep-Link injection.
      */
     public Map<String, Object> chatWithTutor(User user, String userMessage) {
-        List<LearningMaterial> allMaterials = materialRepository.findAll();
+        List<LearningMaterial> allMaterials = materialRepository.findAllMetadataOrderByCreatedAtDesc();
         List<Map<String, Object>> deepLinks = findRelevantMaterials(userMessage, allMaterials);
 
         // Save user message
@@ -276,7 +287,7 @@ public class AiTutorService {
             modelsToTry.add("gemini-2.0-flash");
         }
 
-        RestClient client = RestClient.create();
+        RestClient client = LLM_REST_CLIENT;
         for (String model : modelsToTry) {
             try {
                 String url = "https://generativelanguage.googleapis.com/v1beta/models/"
@@ -444,7 +455,7 @@ public class AiTutorService {
      */
     public Map<String, Object> reviewWriting(String prompt, String essayText) {
         String text = essayText != null ? essayText.trim() : "";
-        List<LearningMaterial> allMaterials = materialRepository.findAll();
+        List<LearningMaterial> allMaterials = materialRepository.findAllMetadataOrderByCreatedAtDesc();
 
         // Detect concrete grammar/style issues in text
         List<Map<String, String>> issues = analyzeEnglishWritingIssues(text);
@@ -515,7 +526,7 @@ public class AiTutorService {
         List<QuizAttempt> attempts = quizAttemptRepository.findByUserUserIdOrderBySubmittedAtDesc(user.getUserId());
         List<EventTicket> tickets = ticketRepository.findByUserUserIdOrderByCreatedAtDesc(user.getUserId());
         List<Certificate> certificates = certificateRepository.findByUserIdOrderByIssuedAtDesc(user.getUserId());
-        List<LearningMaterial> allMaterials = materialRepository.findAll();
+        List<LearningMaterial> allMaterials = materialRepository.findAllMetadataOrderByCreatedAtDesc();
 
         double avgScore = attempts.isEmpty() ? 0.0
                 : Math.round(attempts.stream().mapToDouble(QuizAttempt::getScore).average().orElse(0.0) * 10.0) / 10.0;
@@ -741,7 +752,7 @@ public class AiTutorService {
         // 1. Try Gemini API if GEMINI_API_KEY is provided
         if (geminiApiKey != null && !geminiApiKey.isBlank()) {
             try {
-                RestClient client = RestClient.create();
+                RestClient client = LLM_REST_CLIENT;
                 String url = "https://generativelanguage.googleapis.com/v1beta/models/"
                         + geminiModel + ":generateContent?key=" + geminiApiKey;
                 Map<String, Object> body = Map.of(
@@ -773,7 +784,7 @@ public class AiTutorService {
         // 2. Try OpenAI API if OPENAI_API_KEY is provided
         if (openaiApiKey != null && !openaiApiKey.isBlank()) {
             try {
-                RestClient client = RestClient.create();
+                RestClient client = LLM_REST_CLIENT;
                 Map<String, Object> body = Map.of(
                         "model", openaiModel,
                         "messages", List.of(

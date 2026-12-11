@@ -79,6 +79,81 @@ export function clearAuth() {
   localStorage.removeItem(USER_KEY);
 }
 
+export class ApiError extends Error {
+  status?: number;
+  isTimeout?: boolean;
+  isNetworkError?: boolean;
+
+  constructor(
+    message: string,
+    opts?: { status?: number; isTimeout?: boolean; isNetworkError?: boolean }
+  ) {
+    super(message);
+    this.name = "ApiError";
+    this.status = opts?.status;
+    this.isTimeout = opts?.isTimeout;
+    this.isNetworkError = opts?.isNetworkError;
+  }
+}
+
+let lastWarmupAt = 0;
+let warmupInFlight: Promise<void> | null = null;
+
+/**
+ * Sends a lightweight health ping so Render free-tier wakes up before the user
+ * submits a form and stays warm while a tab is actively open.
+ */
+export function warmUpBackend(force = false): Promise<void> {
+  if (typeof window === "undefined") return Promise.resolve();
+  const now = Date.now();
+  if (!force && now - lastWarmupAt < 60_000) {
+    return warmupInFlight ?? Promise.resolve();
+  }
+  if (warmupInFlight) return warmupInFlight;
+
+  lastWarmupAt = now;
+  const controller = new AbortController();
+  const timer = setTimeout(() => controller.abort(), 25_000);
+  warmupInFlight = fetch(`${API_BASE}/health`, {
+    method: "GET",
+    cache: "no-store",
+    signal: controller.signal,
+  })
+    .then(() => undefined)
+    .catch(() => undefined)
+    .finally(() => {
+      clearTimeout(timer);
+      warmupInFlight = null;
+    });
+  return warmupInFlight;
+}
+
+async function fetchWithTimeout(
+  url: string,
+  init: RequestInit,
+  timeoutMs: number
+): Promise<Response> {
+  const controller = new AbortController();
+  const externalSignal = init.signal;
+  const onExternalAbort = () => controller.abort();
+  if (externalSignal) {
+    if (externalSignal.aborted) {
+      controller.abort();
+    } else {
+      externalSignal.addEventListener("abort", onExternalAbort, { once: true });
+    }
+  }
+  const timeoutId = setTimeout(() => controller.abort(), timeoutMs);
+  try {
+    return await fetch(url, { ...init, signal: controller.signal });
+  } finally {
+    clearTimeout(timeoutId);
+    if (externalSignal) {
+      externalSignal.removeEventListener("abort", onExternalAbort);
+    }
+  }
+}
+
 let refreshInFlight: Promise<string | null> | null = null;
 
 async function tryRefreshToken(): Promise<string | null> {
@@ -90,13 +165,19 @@ async function tryRefreshToken(): Promise<string | null> {
 
   refreshInFlight = (async () => {
     try {
-      const res = await fetch(`${API_BASE}/auth/refresh`, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ refreshToken }),
-      });
+      const res = await fetchWithTimeout(
+        `${API_BASE}/auth/refresh`,
+        {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ refreshToken }),
+        },
+        20_000
+      );
       if (!res.ok) {
-        clearAuth();
+        if (res.status === 401 || res.status === 403) {
+          clearAuth();
+        }
         return null;
       }
       const data = (await res.json()) as AuthResponse;
@@ -112,12 +193,22 @@ async function tryRefreshToken(): Promise<string | null> {
   return refreshInFlight;
 }
 
+const RETRYABLE_PROXY_STATUSES = new Set([502, 503, 504]);
+
+function isSafeToRetry(method: string, path: string): boolean {
+  if (method === "GET" || method === "HEAD" || method === "OPTIONS") {
+    return true;
+  }
+  return path === "/auth/login" || path === "/auth/refresh";
+}
+
 export async function apiFetch<T = unknown>(
   path: string,
-  options: RequestInit & { auth?: boolean } = {}
+  options: RequestInit & { auth?: boolean; timeoutMs?: number; retries?: number } = {}
 ): Promise<T> {
-  const { auth = true, headers: customHeaders, ...rest } = options;
+  const { auth = true, headers: customHeaders, timeoutMs, retries, ...rest } = options;
   const url = path.startsWith("http") ? path : `${API_BASE}${path}`;
+  const method = (rest.method || "GET").toUpperCase();
 
   const headers = new Headers(customHeaders || {});
   const isFormData = typeof FormData !== "undefined" && rest.body instanceof FormData;
@@ -132,25 +223,65 @@ export async function apiFetch<T = unknown>(
     }
   }
 
-  let res: Response;
-  const controller = new AbortController();
-  const timeoutId = setTimeout(() => controller.abort(), 60_000);
-  try {
-    res = await fetch(url, { ...rest, headers, signal: rest.signal ?? controller.signal });
-  } catch (err) {
-    if (err instanceof DOMException && err.name === "AbortError") {
-      throw new Error("Máy chủ phản hồi quá lâu (timeout). Vui lòng thử lại sau giây lát.");
+  const safeRetry = isSafeToRetry(method, path);
+  const perAttemptTimeout = timeoutMs ?? (safeRetry ? 50_000 : 90_000);
+  const maxRetries = retries ?? (safeRetry ? 1 : 0);
+
+  let res: Response | null = null;
+  let lastError: ApiError | null = null;
+
+  for (let attempt = 0; attempt <= maxRetries; attempt++) {
+    try {
+      const candidate = await fetchWithTimeout(url, { ...rest, headers }, perAttemptTimeout);
+      if (RETRYABLE_PROXY_STATUSES.has(candidate.status) && attempt < maxRetries) {
+        await new Promise((r) => setTimeout(r, 1500));
+        continue;
+      }
+      res = candidate;
+      break;
+    } catch (err) {
+      const externallyAborted = Boolean(rest.signal?.aborted);
+      const isTimeout = !externallyAborted && err instanceof DOMException && err.name === "AbortError";
+      lastError = isTimeout
+        ? new ApiError("Máy chủ phản hồi quá lâu (timeout). Vui lòng thử lại sau giây lát.", {
+            isTimeout: true,
+          })
+        : new ApiError(
+            "Không thể kết nối tới máy chủ Backend. Máy chủ có thể đang khởi động lại, vui lòng thử lại sau giây lát.",
+            { isNetworkError: true }
+          );
+
+      if (externallyAborted || attempt >= maxRetries) {
+        throw lastError;
+      }
+      await new Promise((r) => setTimeout(r, 1500));
     }
-    throw new Error("Không thể kết nối tới máy chủ Backend. Vui lòng thử lại sau giây lát.");
-  } finally {
-    clearTimeout(timeoutId);
+  }
+
+  if (!res) {
+    throw (
+      lastError ??
+      new ApiError("Máy chủ phản hồi quá lâu (timeout). Vui lòng thử lại sau giây lát.", {
+        isTimeout: true,
+      })
+    );
   }
 
   if (res.status === 401 && auth && getRefreshToken()) {
     const newToken = await tryRefreshToken();
     if (newToken) {
       headers.set("Authorization", `Bearer ${newToken}`);
-      res = await fetch(url, { ...rest, headers });
+      try {
+        res = await fetchWithTimeout(url, { ...rest, headers }, perAttemptTimeout);
+      } catch (err) {
+        const isTimeout = err instanceof DOMException && err.name === "AbortError";
+        throw new ApiError(
+          isTimeout
+            ? "Máy chủ phản hồi quá lâu (timeout). Vui lòng thử lại sau giây lát."
+            : "Không thể kết nối tới máy chủ Backend. Vui lòng thử lại sau giây lát.",
+          { isTimeout, isNetworkError: !isTimeout }
+        );
+      }
     }
   }
 
@@ -166,7 +297,7 @@ export async function apiFetch<T = unknown>(
     } catch {
       // ignore parse failure
     }
-    throw new Error(message);
+    throw new ApiError(message, { status: res.status });
   }
 
   if (res.status === 204) {
