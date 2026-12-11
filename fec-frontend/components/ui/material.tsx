@@ -4,7 +4,7 @@ import React, { useState, useEffect, useCallback } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, BACKEND_ORIGIN } from "@/lib/api";
 import {
   Search,
   Layers,
@@ -18,6 +18,7 @@ import {
   ArrowUpRight,
   SlidersHorizontal,
   Trash2,
+  Upload,
   X,
 } from "lucide-react";
 import "./material.css";
@@ -32,6 +33,9 @@ interface MaterialItem {
   format: string;
   level: string;
   size: string;
+  fileUrl?: string | null;
+  fileName?: string | null;
+  hasFile?: boolean;
   tags: string[];
   topicKey?: string;
   downloads: number;
@@ -44,6 +48,18 @@ export default function Material() {
   const [activeDepartment, setActiveDepartment] = useState<string>("ALL");
   const [searchQuery, setSearchQuery] = useState<string>("");
   const [mobileFilterOpen, setMobileFilterOpen] = useState<boolean>(false);
+  const [uploadOpen, setUploadOpen] = useState<boolean>(false);
+  const [uploading, setUploading] = useState<boolean>(false);
+  const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadForm, setUploadForm] = useState({
+    title: "",
+    description: "",
+    category: "grammar",
+    department: "ACADEMIC",
+    level: "Mọi trình độ",
+    tags: "",
+    contentMarkdown: "",
+  });
   const [materials, setMaterials] = useState<MaterialItem[]>([]);
   const [loading, setLoading] = useState<boolean>(true);
   const [actionMsg, setActionMsg] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -95,6 +111,20 @@ export default function Material() {
 
   const handleDownload = async (item: MaterialItem) => {
     try {
+      if (item.hasFile && item.fileUrl) {
+        const fileLink = `${BACKEND_ORIGIN}${item.fileUrl}`;
+        const a = document.createElement("a");
+        a.href = fileLink;
+        a.download = item.fileName || `FEC-Material-${item.id}`;
+        a.target = "_blank";
+        a.rel = "noopener noreferrer";
+        a.click();
+        setMaterials((prev) =>
+          prev.map((m) => (m.id === item.id ? { ...m, downloads: m.downloads + 1 } : m))
+        );
+        return;
+      }
+
       const updated = await apiFetch<MaterialItem>(`/materials/${item.id}/download`, {
         method: "POST",
         auth: false,
@@ -114,6 +144,68 @@ export default function Material() {
       URL.revokeObjectURL(url);
     } catch {
       // ignore
+    }
+  };
+
+  const handleUploadSubmit = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setActionMsg(null);
+    if (uploadFile && uploadFile.size > 10 * 1024 * 1024) {
+      setActionMsg({
+        type: "error",
+        text: vi ? "Dung lượng file tối đa 10MB." : "Maximum file size is 10MB.",
+      });
+      return;
+    }
+
+    setUploading(true);
+    try {
+      const fd = new FormData();
+      fd.append("title", uploadForm.title.trim());
+      fd.append("description", uploadForm.description.trim());
+      fd.append("category", uploadForm.category);
+      fd.append("department", uploadForm.department);
+      fd.append("level", uploadForm.level.trim() || (vi ? "Mọi trình độ" : "All levels"));
+      fd.append("tags", uploadForm.tags.trim());
+      fd.append("contentMarkdown", uploadForm.contentMarkdown);
+      if (uploadFile) {
+        fd.append("file", uploadFile);
+      }
+
+      const created = await apiFetch<MaterialItem>("/admin/materials/upload", {
+        method: "POST",
+        body: fd,
+      });
+      setMaterials((prev) => [created, ...prev]);
+      setUploadOpen(false);
+      setUploadFile(null);
+      setUploadForm({
+        title: "",
+        description: "",
+        category: "grammar",
+        department: "ACADEMIC",
+        level: "Mọi trình độ",
+        tags: "",
+        contentMarkdown: "",
+      });
+      setActionMsg({
+        type: "success",
+        text: vi
+          ? `Đã tải lên tài liệu "${created.title}".`
+          : `Uploaded "${created.title}".`,
+      });
+    } catch (err) {
+      setActionMsg({
+        type: "error",
+        text:
+          err instanceof Error
+            ? err.message
+            : vi
+              ? "Không thể tải tài liệu lên."
+              : "Could not upload material.",
+      });
+    } finally {
+      setUploading(false);
     }
   };
 
@@ -176,6 +268,21 @@ export default function Material() {
               <span className="material-filter-count">{activeFilterCount}</span>
             )}
           </button>
+
+          {isAdmin && (
+            <button
+              type="button"
+              className="fec-btn-primary"
+              style={{ borderRadius: "9999px", padding: "0.75rem 1.15rem", whiteSpace: "nowrap" }}
+              onClick={() => {
+                setActionMsg(null);
+                setUploadOpen(true);
+              }}
+            >
+              <Upload size={15} strokeWidth={2.2} />
+              <span>{vi ? "Tải lên" : "Upload"}</span>
+            </button>
+          )}
         </div>
 
         {/* Desktop Compact Filter Bar (Single Row) */}
@@ -355,6 +462,181 @@ export default function Material() {
           </div>
         )}
       </div>
+      {/* Admin Upload Material Modal */}
+      {uploadOpen && isAdmin && (
+        <div className="fec-modal-overlay" onClick={() => !uploading && setUploadOpen(false)}>
+          <div className="fec-modal" onClick={(e) => e.stopPropagation()} style={{ maxWidth: 560 }}>
+            <button
+              type="button"
+              onClick={() => !uploading && setUploadOpen(false)}
+              style={{
+                position: "absolute",
+                top: 14,
+                right: 14,
+                background: "#f3f4f6",
+                border: "none",
+                borderRadius: "50%",
+                width: 32,
+                height: 32,
+                display: "flex",
+                alignItems: "center",
+                justifyContent: "center",
+                cursor: "pointer",
+              }}
+              aria-label={vi ? "Đóng" : "Close"}
+            >
+              <X size={16} />
+            </button>
+
+            <h2 style={{ fontSize: "1.2rem", fontWeight: 800, color: "#111827", marginBottom: "0.3rem" }}>
+              {vi ? "Tải tài liệu từ thiết bị" : "Upload material"}
+            </h2>
+            <p style={{ fontSize: "0.84rem", color: "#6b7280", marginBottom: "1rem" }}>
+              {vi
+                ? "Hỗ trợ PDF, DOCX, PPTX, XLSX, TXT, MD, ZIP, MP3, ảnh (tối đa 10MB)."
+                : "Supports PDF, DOCX, PPTX, XLSX, TXT, MD, ZIP, MP3, images (max 10MB)."}
+            </p>
+
+            <form onSubmit={handleUploadSubmit} style={{ display: "grid", gap: "0.85rem" }}>
+              <div>
+                <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, marginBottom: "0.35rem" }}>
+                  {vi ? "Chọn tệp từ thiết bị" : "Choose file from device"}
+                </label>
+                <input
+                  type="file"
+                  accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.zip,.mp3,.wav,.png,.jpg,.jpeg,.webp"
+                  onChange={(e) => {
+                    const f = e.target.files?.[0] || null;
+                    setUploadFile(f);
+                    if (f && !uploadForm.title.trim()) {
+                      setUploadForm((prev) => ({
+                        ...prev,
+                        title: f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "),
+                      }));
+                    }
+                  }}
+                  className="fec-input"
+                  style={{ padding: "0.55rem", background: "#f9fafb" }}
+                />
+                {uploadFile && (
+                  <div style={{ fontSize: "0.78rem", color: "#059669", fontWeight: 600, marginTop: "0.35rem" }}>
+                    {uploadFile.name} ({(uploadFile.size / (1024 * 1024)).toFixed(2)} MB)
+                  </div>
+                )}
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, marginBottom: "0.35rem" }}>
+                  {vi ? "Tiêu đề *" : "Title *"}
+                </label>
+                <input
+                  className="fec-input"
+                  required
+                  placeholder={vi ? "VD: Tổng hợp IELTS Speaking Part 2" : "e.g. IELTS Speaking Part 2 Guide"}
+                  value={uploadForm.title}
+                  onChange={(e) => setUploadForm({ ...uploadForm, title: e.target.value })}
+                />
+              </div>
+
+              <div className="fec-grid-2">
+                <div>
+                  <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, marginBottom: "0.35rem" }}>
+                    {vi ? "Danh mục" : "Category"}
+                  </label>
+                  <select
+                    className="fec-select"
+                    value={uploadForm.category}
+                    onChange={(e) => setUploadForm({ ...uploadForm, category: e.target.value })}
+                  >
+                    <option value="grammar">{t.material.grammarCat}</option>
+                    <option value="vocab">{t.material.vocabCat}</option>
+                    <option value="ielts">{t.material.ieltsCat}</option>
+                    <option value="speaking">{t.material.speakingCat}</option>
+                    <option value="writing">Writing</option>
+                  </select>
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, marginBottom: "0.35rem" }}>
+                    {vi ? "Ban chuyên môn" : "Department"}
+                  </label>
+                  <select
+                    className="fec-select"
+                    value={uploadForm.department}
+                    onChange={(e) => setUploadForm({ ...uploadForm, department: e.target.value })}
+                  >
+                    {departments.map((d) => (
+                      <option key={d.key} value={d.key}>
+                        {d.label}
+                      </option>
+                    ))}
+                  </select>
+                </div>
+              </div>
+
+              <div className="fec-grid-2">
+                <div>
+                  <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, marginBottom: "0.35rem" }}>
+                    {vi ? "Trình độ" : "Level"}
+                  </label>
+                  <input
+                    className="fec-input"
+                    value={uploadForm.level}
+                    onChange={(e) => setUploadForm({ ...uploadForm, level: e.target.value })}
+                    placeholder={vi ? "Mọi trình độ" : "All levels"}
+                  />
+                </div>
+                <div>
+                  <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, marginBottom: "0.35rem" }}>
+                    Tags
+                  </label>
+                  <input
+                    className="fec-input"
+                    value={uploadForm.tags}
+                    onChange={(e) => setUploadForm({ ...uploadForm, tags: e.target.value })}
+                    placeholder="IELTS, Grammar, PDF"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, marginBottom: "0.35rem" }}>
+                  {vi ? "Mô tả ngắn" : "Description"}
+                </label>
+                <textarea
+                  className="fec-textarea"
+                  rows={2}
+                  value={uploadForm.description}
+                  onChange={(e) => setUploadForm({ ...uploadForm, description: e.target.value })}
+                  placeholder={vi ? "Tóm tắt nội dung tài liệu..." : "Short summary..."}
+                />
+              </div>
+
+              <div style={{ display: "flex", justifyContent: "flex-end", gap: "0.55rem", marginTop: "0.25rem" }}>
+                <button
+                  type="button"
+                  className="fec-btn-secondary"
+                  disabled={uploading}
+                  onClick={() => setUploadOpen(false)}
+                >
+                  {vi ? "Hủy" : "Cancel"}
+                </button>
+                <button type="submit" className="fec-btn-primary" disabled={uploading}>
+                  <Upload size={15} />
+                  <span>
+                    {uploading
+                      ? vi
+                        ? "Đang tải lên..."
+                        : "Uploading..."
+                      : vi
+                        ? "Tải tài liệu lên"
+                        : "Upload"}
+                  </span>
+                </button>
+              </div>
+            </form>
+          </div>
+        </div>
+      )}
     </section>
   );
 }

@@ -7,8 +7,8 @@ import Navbar from "@/components/ui/narbar";
 import SubNav from "@/components/ui/subnav";
 import Footer from "@/components/ui/footer";
 import { useLanguage } from "@/context/LanguageContext";
-import { apiFetch } from "@/lib/api";
-import { ArrowLeft, BookOpen, Download, Sparkles, ClipboardCheck } from "lucide-react";
+import { apiFetch, BACKEND_ORIGIN } from "@/lib/api";
+import { ArrowLeft, BookOpen, Download, Sparkles, ClipboardCheck, FileText } from "lucide-react";
 import "@/components/ui/fec-modules.css";
 
 interface MaterialDetail {
@@ -20,6 +20,9 @@ interface MaterialDetail {
   format: string;
   level: string;
   size: string;
+  fileUrl?: string | null;
+  fileName?: string | null;
+  hasFile?: boolean;
   contentMarkdown?: string;
   tags: string[];
   topicKey?: string;
@@ -53,6 +56,17 @@ export default function MaterialDetailPage() {
 
   const handleDownload = async () => {
     if (!material) return;
+    if (material.hasFile && material.fileUrl) {
+      const a = document.createElement("a");
+      a.href = `${BACKEND_ORIGIN}${material.fileUrl}`;
+      a.download = material.fileName || `FEC-Material-${material.id}`;
+      a.target = "_blank";
+      a.rel = "noopener noreferrer";
+      a.click();
+      setMaterial((prev) => (prev ? { ...prev, downloads: prev.downloads + 1 } : prev));
+      return;
+    }
+
     const updated = await apiFetch<MaterialDetail>(`/materials/${material.id}/download`, {
       method: "POST",
       auth: false,
@@ -115,6 +129,36 @@ export default function MaterialDetailPage() {
                 <p style={{ color: "#4b5563", marginBottom: "1.5rem", fontSize: "1rem" }}>
                   {material.description}
                 </p>
+
+                {material.hasFile && material.fileName && (
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      justifyContent: "space-between",
+                      gap: "0.75rem",
+                      flexWrap: "wrap",
+                      padding: "0.85rem 1rem",
+                      borderRadius: "0.75rem",
+                      background: "#fef2f2",
+                      border: "1px solid #fecaca",
+                      marginBottom: "1.25rem",
+                    }}
+                  >
+                    <div style={{ display: "flex", alignItems: "center", gap: "0.55rem", minWidth: 0 }}>
+                      <FileText size={18} color="#dd2b2b" style={{ flexShrink: 0 }} />
+                      <span style={{ fontWeight: 700, fontSize: "0.9rem", color: "#111827", overflowWrap: "anywhere" }}>
+                        {material.fileName}
+                      </span>
+                      {material.size && (
+                        <span style={{ fontSize: "0.78rem", color: "#6b7280" }}>({material.size})</span>
+                      )}
+                    </div>
+                    <button type="button" className="fec-btn-primary" onClick={handleDownload} style={{ padding: "0.45rem 0.9rem", fontSize: "0.84rem" }}>
+                      <Download size={15} /> {vi ? "Tải tệp" : "Download file"}
+                    </button>
+                  </div>
+                )}
 
                 <div
                   style={{

@@ -43,6 +43,15 @@ public class LearningMaterial {
     @Column(name = "file_url", length = 500)
     private String fileUrl;
 
+    @Column(name = "file_name", length = 255)
+    private String fileName;
+
+    @Column(name = "file_content_type", length = 120)
+    private String fileContentType;
+
+    @Column(name = "file_data", columnDefinition = "TEXT")
+    private String fileData;
+
     // Rich markdown study guide rendered on /material/{id} for AI Deep-Link review
     @Column(name = "content_markdown", columnDefinition = "TEXT")
     private String contentMarkdown;

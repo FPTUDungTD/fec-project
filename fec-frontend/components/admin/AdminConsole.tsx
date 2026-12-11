@@ -25,6 +25,7 @@ import {
   Mail,
   ExternalLink,
   Download,
+  Upload,
   Lock,
   Unlock,
 } from "lucide-react";
@@ -144,6 +145,8 @@ export default function AdminConsole() {
 
   // Material creation form
   const [showMatForm, setShowMatForm] = useState(false);
+  const [matFile, setMatFile] = useState<File | null>(null);
+  const [uploadingMat, setUploadingMat] = useState(false);
   const [newMat, setNewMat] = useState({
     title: "",
     description: "",
@@ -354,12 +357,31 @@ export default function AdminConsole() {
 
   const handleCreateMaterial = async (e: React.FormEvent) => {
     e.preventDefault();
+    if (matFile && matFile.size > 10 * 1024 * 1024) {
+      setBanner({ type: "error", text: vi ? "Dung lượng file tối đa 10MB." : "Maximum file size is 10MB." });
+      return;
+    }
+    setUploadingMat(true);
     try {
-      await apiFetch("/admin/materials", {
+      const fd = new FormData();
+      fd.append("title", newMat.title.trim());
+      fd.append("description", newMat.description.trim());
+      fd.append("category", newMat.category);
+      fd.append("department", newMat.department);
+      fd.append("format", newMat.format);
+      fd.append("level", newMat.level.trim() || "Mọi trình độ");
+      fd.append("topicKey", newMat.topicKey.trim());
+      fd.append("tags", newMat.tags.trim());
+      fd.append("contentMarkdown", newMat.contentMarkdown);
+      if (matFile) {
+        fd.append("file", matFile);
+      }
+      await apiFetch("/admin/materials/upload", {
         method: "POST",
-        body: JSON.stringify(newMat),
+        body: fd,
       });
       setShowMatForm(false);
+      setMatFile(null);
       setNewMat({
         title: "",
         description: "",
@@ -372,10 +394,18 @@ export default function AdminConsole() {
         tags: "Grammar, FEC",
         contentMarkdown: "",
       });
-      setBanner({ type: "success", text: "Đã thêm tài liệu training mới vào kho học liệu!" });
+      setBanner({
+        type: "success",
+        text: vi ? "Đã thêm tài liệu mới vào kho học liệu." : "New material uploaded.",
+      });
       await loadAll();
     } catch (err) {
-      setBanner({ type: "error", text: err instanceof Error ? err.message : "Lỗi thêm tài liệu." });
+      setBanner({
+        type: "error",
+        text: err instanceof Error ? err.message : vi ? "Lỗi thêm tài liệu." : "Could not upload material.",
+      });
+    } finally {
+      setUploadingMat(false);
     }
   };
 
@@ -1064,23 +1094,63 @@ export default function AdminConsole() {
                     onChange={(e) => setNewMat({ ...newMat, level: e.target.value })}
                   />
                 </div>
+                <div>
+                  <label style={{ display: "flex", alignItems: "center", gap: "0.4rem", fontSize: "0.84rem", fontWeight: 700, marginBottom: "0.35rem", color: "#374151" }}>
+                    <Upload size={14} />
+                    <span>
+                      {vi
+                        ? "Tải tệp tài liệu từ thiết bị (PDF, DOCX, PPTX, XLSX, TXT, MD, ZIP, MP3, ảnh — tối đa 10MB)"
+                        : "Upload file from device (PDF, DOCX, PPTX, XLSX, TXT, MD, ZIP, MP3, images — max 10MB)"}
+                    </span>
+                  </label>
+                  <input
+                    type="file"
+                    accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.zip,.mp3,.wav,.png,.jpg,.jpeg,.webp"
+                    className="fec-input"
+                    style={{ padding: "0.5rem", background: "#ffffff" }}
+                    onChange={(e) => {
+                      const f = e.target.files?.[0] || null;
+                      setMatFile(f);
+                      if (f && !newMat.title.trim()) {
+                        setNewMat((prev) => ({
+                          ...prev,
+                          title: f.name.replace(/\.[^.]+$/, "").replace(/[_-]+/g, " "),
+                        }));
+                      }
+                    }}
+                  />
+                  {matFile && (
+                    <div style={{ fontSize: "0.78rem", color: "#059669", fontWeight: 600, marginTop: "0.3rem" }}>
+                      {matFile.name} ({(matFile.size / (1024 * 1024)).toFixed(2)} MB)
+                    </div>
+                  )}
+                </div>
                 <textarea
                   className="fec-textarea"
                   rows={2}
-                  placeholder="Mô tả ngắn..."
+                  placeholder={vi ? "Mô tả ngắn..." : "Short description..."}
                   value={newMat.description}
                   onChange={(e) => setNewMat({ ...newMat, description: e.target.value })}
                 />
                 <textarea
                   className="fec-textarea"
                   rows={4}
-                  placeholder="Nội dung chi tiết bài giảng (Markdown)..."
+                  placeholder={vi ? "Nội dung ghi chú / Markdown (tùy chọn nếu đã tải tệp)..." : "Study notes / Markdown (optional if file attached)..."}
                   value={newMat.contentMarkdown}
                   onChange={(e) => setNewMat({ ...newMat, contentMarkdown: e.target.value })}
                 />
                 <div>
-                  <button type="submit" className="fec-btn-primary">
-                    Xuất Bản Tài Liệu
+                  <button type="submit" className="fec-btn-primary" disabled={uploadingMat}>
+                    <Upload size={15} />
+                    <span>
+                      {uploadingMat
+                        ? vi
+                          ? "Đang tải lên..."
+                          : "Uploading..."
+                        : vi
+                          ? "Xuất bản tài liệu"
+                          : "Publish material"}
+                    </span>
                   </button>
                 </div>
               </form>

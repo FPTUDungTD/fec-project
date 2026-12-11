@@ -83,7 +83,7 @@ public class SecurityConfig {
                 .requestMatchers(HttpMethod.GET, "/api/public/**").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/certificates/*/pdf").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/events", "/api/events/*").permitAll()
-                .requestMatchers(HttpMethod.GET, "/api/materials", "/api/materials/*").permitAll()
+                .requestMatchers(HttpMethod.GET, "/api/materials", "/api/materials/*", "/api/materials/*/file").permitAll()
                 .requestMatchers(HttpMethod.POST, "/api/materials/*/download").permitAll()
                 .requestMatchers(HttpMethod.GET, "/api/quizzes", "/api/quizzes/*").permitAll()
                 .requestMatchers("/h2-console/**").permitAll()
