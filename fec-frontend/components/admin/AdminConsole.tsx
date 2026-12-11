@@ -147,6 +147,7 @@ export default function AdminConsole() {
   const [showMatForm, setShowMatForm] = useState(false);
   const [matFile, setMatFile] = useState<File | null>(null);
   const [uploadingMat, setUploadingMat] = useState(false);
+  const [matFormError, setMatFormError] = useState("");
   const [newMat, setNewMat] = useState({
     title: "",
     description: "",
@@ -357,29 +358,42 @@ export default function AdminConsole() {
 
   const handleCreateMaterial = async (e: React.FormEvent) => {
     e.preventDefault();
-    if (matFile && matFile.size > 10 * 1024 * 1024) {
-      setBanner({ type: "error", text: vi ? "Dung lượng file tối đa 10MB." : "Maximum file size is 10MB." });
+    setMatFormError("");
+    setBanner(null);
+
+    if (!newMat.title.trim()) {
+      setMatFormError(vi ? "Vui lòng nhập tiêu đề tài liệu." : "Please enter a material title.");
       return;
     }
+    if (matFile && matFile.size > 10 * 1024 * 1024) {
+      setMatFormError(vi ? "Dung lượng file tối đa 10MB." : "Maximum file size is 10MB.");
+      return;
+    }
+
     setUploadingMat(true);
     try {
-      const fd = new FormData();
-      fd.append("title", newMat.title.trim());
-      fd.append("description", newMat.description.trim());
-      fd.append("category", newMat.category);
-      fd.append("department", newMat.department);
-      fd.append("format", newMat.format);
-      fd.append("level", newMat.level.trim() || "Mọi trình độ");
-      fd.append("topicKey", newMat.topicKey.trim());
-      fd.append("tags", newMat.tags.trim());
-      fd.append("contentMarkdown", newMat.contentMarkdown);
       if (matFile) {
+        const fd = new FormData();
+        fd.append("title", newMat.title.trim());
+        fd.append("description", newMat.description.trim());
+        fd.append("category", newMat.category);
+        fd.append("department", newMat.department);
+        fd.append("format", newMat.format);
+        fd.append("level", newMat.level.trim() || "Mọi trình độ");
+        fd.append("topicKey", newMat.topicKey.trim());
+        fd.append("tags", newMat.tags.trim());
+        fd.append("contentMarkdown", newMat.contentMarkdown);
         fd.append("file", matFile);
+        await apiFetch("/admin/materials/upload", {
+          method: "POST",
+          body: fd,
+        });
+      } else {
+        await apiFetch("/admin/materials", {
+          method: "POST",
+          body: JSON.stringify(newMat),
+        });
       }
-      await apiFetch("/admin/materials/upload", {
-        method: "POST",
-        body: fd,
-      });
       setShowMatForm(false);
       setMatFile(null);
       setNewMat({
@@ -400,10 +414,10 @@ export default function AdminConsole() {
       });
       await loadAll();
     } catch (err) {
-      setBanner({
-        type: "error",
-        text: err instanceof Error ? err.message : vi ? "Lỗi thêm tài liệu." : "Could not upload material.",
-      });
+      const msg =
+        err instanceof Error ? err.message : vi ? "Lỗi thêm tài liệu." : "Could not upload material.";
+      setMatFormError(msg);
+      setBanner({ type: "error", text: msg });
     } finally {
       setUploadingMat(false);
     }
@@ -1039,6 +1053,7 @@ export default function AdminConsole() {
             {showMatForm && (
               <form
                 onSubmit={handleCreateMaterial}
+                noValidate
                 style={{
                   background: "#fafafa",
                   border: "1px solid #e5e7eb",
@@ -1049,6 +1064,11 @@ export default function AdminConsole() {
                   gap: "0.85rem",
                 }}
               >
+                {matFormError && (
+                  <div className="fec-alert error" style={{ marginBottom: 0 }}>
+                    {matFormError}
+                  </div>
+                )}
                 <div className="fec-grid-2">
                   <input
                     className="fec-input"

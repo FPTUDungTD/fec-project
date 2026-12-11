@@ -51,6 +51,7 @@ export default function Material() {
   const [uploadOpen, setUploadOpen] = useState<boolean>(false);
   const [uploading, setUploading] = useState<boolean>(false);
   const [uploadFile, setUploadFile] = useState<File | null>(null);
+  const [uploadError, setUploadError] = useState<string>("");
   const [uploadForm, setUploadForm] = useState({
     title: "",
     description: "",
@@ -149,36 +150,53 @@ export default function Material() {
 
   const handleUploadSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
+    setUploadError("");
     setActionMsg(null);
+    if (!uploadForm.title.trim()) {
+      setUploadError(vi ? "Vui lòng nhập tiêu đề tài liệu." : "Please enter a material title.");
+      return;
+    }
     if (uploadFile && uploadFile.size > 10 * 1024 * 1024) {
-      setActionMsg({
-        type: "error",
-        text: vi ? "Dung lượng file tối đa 10MB." : "Maximum file size is 10MB.",
-      });
+      setUploadError(vi ? "Dung lượng file tối đa 10MB." : "Maximum file size is 10MB.");
       return;
     }
 
     setUploading(true);
     try {
-      const fd = new FormData();
-      fd.append("title", uploadForm.title.trim());
-      fd.append("description", uploadForm.description.trim());
-      fd.append("category", uploadForm.category);
-      fd.append("department", uploadForm.department);
-      fd.append("level", uploadForm.level.trim() || (vi ? "Mọi trình độ" : "All levels"));
-      fd.append("tags", uploadForm.tags.trim());
-      fd.append("contentMarkdown", uploadForm.contentMarkdown);
+      let created: MaterialItem;
       if (uploadFile) {
+        const fd = new FormData();
+        fd.append("title", uploadForm.title.trim());
+        fd.append("description", uploadForm.description.trim());
+        fd.append("category", uploadForm.category);
+        fd.append("department", uploadForm.department);
+        fd.append("level", uploadForm.level.trim() || (vi ? "Mọi trình độ" : "All levels"));
+        fd.append("tags", uploadForm.tags.trim());
+        fd.append("contentMarkdown", uploadForm.contentMarkdown);
         fd.append("file", uploadFile);
+        created = await apiFetch<MaterialItem>("/admin/materials/upload", {
+          method: "POST",
+          body: fd,
+        });
+      } else {
+        created = await apiFetch<MaterialItem>("/admin/materials", {
+          method: "POST",
+          body: JSON.stringify({
+            title: uploadForm.title.trim(),
+            description: uploadForm.description.trim(),
+            category: uploadForm.category,
+            department: uploadForm.department,
+            format: "PDF",
+            level: uploadForm.level.trim() || (vi ? "Mọi trình độ" : "All levels"),
+            tags: uploadForm.tags.trim(),
+            contentMarkdown: uploadForm.contentMarkdown,
+          }),
+        });
       }
-
-      const created = await apiFetch<MaterialItem>("/admin/materials/upload", {
-        method: "POST",
-        body: fd,
-      });
       setMaterials((prev) => [created, ...prev]);
       setUploadOpen(false);
       setUploadFile(null);
+      setUploadError("");
       setUploadForm({
         title: "",
         description: "",
@@ -195,15 +213,13 @@ export default function Material() {
           : `Uploaded "${created.title}".`,
       });
     } catch (err) {
-      setActionMsg({
-        type: "error",
-        text:
-          err instanceof Error
-            ? err.message
-            : vi
-              ? "Không thể tải tài liệu lên."
-              : "Could not upload material.",
-      });
+      setUploadError(
+        err instanceof Error
+          ? err.message
+          : vi
+            ? "Không thể tải tài liệu lên."
+            : "Could not upload material."
+      );
     } finally {
       setUploading(false);
     }
@@ -497,7 +513,13 @@ export default function Material() {
                 : "Supports PDF, DOCX, PPTX, XLSX, TXT, MD, ZIP, MP3, images (max 10MB)."}
             </p>
 
-            <form onSubmit={handleUploadSubmit} style={{ display: "grid", gap: "0.85rem" }}>
+            {uploadError && (
+              <div className="fec-alert error" style={{ marginBottom: "0.9rem" }}>
+                {uploadError}
+              </div>
+            )}
+
+            <form onSubmit={handleUploadSubmit} noValidate style={{ display: "grid", gap: "0.85rem" }}>
               <div>
                 <label style={{ display: "block", fontSize: "0.82rem", fontWeight: 700, marginBottom: "0.35rem" }}>
                   {vi ? "Chọn tệp từ thiết bị" : "Choose file from device"}
