@@ -1,5 +1,6 @@
 package com.fec.backend.model;
 
+import com.fasterxml.jackson.annotation.JsonIgnore;
 import jakarta.persistence.*;
 import lombok.*;
 
@@ -43,6 +44,13 @@ public class ClubApplication {
     @Column(name = "cv_file_name", length = 255)
     private String cvFileName;
 
+    @Column(name = "cv_content_type", length = 120)
+    private String cvContentType;
+
+    @JsonIgnore
+    @Column(name = "cv_file_data", columnDefinition = "TEXT")
+    private String cvFileData;
+
     @Column(name = "introduction", nullable = false, columnDefinition = "TEXT")
     private String introduction;
 
@@ -61,6 +69,48 @@ public class ClubApplication {
 
     @Column(name = "created_at", nullable = false)
     private LocalDateTime createdAt;
+
+    /**
+     * Lightweight constructor used by metadata-only JPQL projections so admin list queries
+     * never pull Base64 CV blobs over the database connection.
+     */
+    public ClubApplication(
+            Long id,
+            String fullName,
+            String studentId,
+            String email,
+            String phone,
+            String major,
+            String department,
+            String englishLevel,
+            String cvUrl,
+            String cvFileName,
+            String cvContentType,
+            String introduction,
+            String status,
+            String reviewNote,
+            String reviewedBy,
+            LocalDateTime reviewedAt,
+            LocalDateTime createdAt
+    ) {
+        this.id = id;
+        this.fullName = fullName;
+        this.studentId = studentId;
+        this.email = email;
+        this.phone = phone;
+        this.major = major;
+        this.department = department;
+        this.englishLevel = englishLevel;
+        this.cvUrl = cvUrl;
+        this.cvFileName = cvFileName;
+        this.cvContentType = cvContentType;
+        this.introduction = introduction;
+        this.status = status;
+        this.reviewNote = reviewNote;
+        this.reviewedBy = reviewedBy;
+        this.reviewedAt = reviewedAt;
+        this.createdAt = createdAt;
+    }
 
     @PrePersist
     public void prePersist() {

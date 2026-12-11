@@ -39,14 +39,17 @@ npm install
 npm run dev
 ```
 
-## Tài khoản Demo (được seed tự động)
+## Tài khoản chính (khởi tạo mặc định)
 | Vai trò | Email | Mật khẩu |
 |---|---|---|
 | **ADMIN** | `admin@fec.fpt.edu.vn` | `Admin@123` |
-| **ORGANIZER** | `organizer@fec.fpt.edu.vn` | `Organizer@123` |
 | **MEMBER** | `member@fec.fpt.edu.vn` | `Member@123` |
 
-## Biến môi trường tùy chọn (Production / SMTP / LLM)
+## Biến môi trường tùy chọn (Production / Email / LLM)
 - `GEMINI_API_KEY` hoặc `OPENAI_API_KEY`: Kích hoạt LLM trực tuyến cho Gia sư AI 24/7 & Sửa bài viết
-- `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD`, `MAIL_FROM`: Gửi email thật qua SMTP khi duyệt đơn Apply và cấp chứng chỉ
+- **Gửi email tự động qua HTTPS (khuyên dùng cho Render Free-Tier vì Render chặn cổng SMTP 587/465):**
+  - `BREVO_API_KEY` + `MAIL_FROM` *(khuyên dùng — miễn phí 300 email/ngày, xác thực trực tiếp bằng Gmail cá nhân)*
+  - Hoặc `RESEND_API_KEY` + `MAIL_FROM` *(miễn phí 3.000 email/tháng)*
+- **Hoặc gửi email qua SMTP (Local / VPS mở cổng 587):**
+  - `MAIL_HOST`, `MAIL_PORT`, `MAIL_USERNAME`, `MAIL_PASSWORD` *(Gmail App Password)*, `MAIL_FROM`
 - `NEXT_PUBLIC_API_URL`: URL Backend API cho Frontend (mặc định `http://localhost:8080/api`)

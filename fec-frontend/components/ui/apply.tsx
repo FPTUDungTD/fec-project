@@ -1,20 +1,26 @@
 "use client";
 
-import React, { useState } from "react";
+import React, { useState, useEffect } from "react";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
-import { apiFetch } from "@/lib/api";
+import { apiFetch, warmUpBackend } from "@/lib/api";
 import { CheckCircle2, Send, Lock, Upload, Link2 } from "lucide-react";
 import "./apply.css";
 
 export default function Apply() {
   const [submitted, setSubmitted] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  const [isSlowRequest, setIsSlowRequest] = useState(false);
   const [errorMsg, setErrorMsg] = useState("");
   const [cvFile, setCvFile] = useState<File | null>(null);
   const { t, locale } = useLanguage();
   const { user, isClubMember, isStaff, recruitment } = useAuth();
+
+  // Pre-warm backend server while the applicant fills out the form
+  useEffect(() => {
+    warmUpBackend();
+  }, []);
 
   const [formData, setFormData] = useState({
     fullName: "",
@@ -38,20 +44,38 @@ export default function Apply() {
   const handleSubmit = async (e: React.FormEvent) => {
     e.preventDefault();
     setErrorMsg("");
+
+    if (cvFile && cvFile.size > 10 * 1024 * 1024) {
+      setErrorMsg(
+        locale === "vi"
+          ? "Dung lượng file CV tối đa 10MB. Vui lòng chọn file nhỏ hơn hoặc dán link Google Drive."
+          : "CV file must be 10MB or smaller. Please pick a smaller file or paste a Google Drive link."
+      );
+      return;
+    }
+
     setSubmitting(true);
+    setIsSlowRequest(false);
+    const slowTimer = window.setTimeout(() => setIsSlowRequest(true), 3500);
 
     try {
-      const fd = new FormData();
-      Object.entries(formData).forEach(([k, v]) => fd.append(k, v));
       if (cvFile) {
+        const fd = new FormData();
+        Object.entries(formData).forEach(([k, v]) => fd.append(k, v));
         fd.append("cvFile", cvFile);
-      }
 
-      await apiFetch("/applications", {
-        method: "POST",
-        auth: false,
-        body: fd,
-      });
+        await apiFetch("/applications", {
+          method: "POST",
+          auth: false,
+          body: fd,
+        });
+      } else {
+        await apiFetch("/applications", {
+          method: "POST",
+          auth: false,
+          body: JSON.stringify(formData),
+        });
+      }
       setSubmitted(true);
     } catch (err) {
       setErrorMsg(
@@ -62,6 +86,8 @@ export default function Apply() {
             : "Could not submit your application. Please try again."
       );
     } finally {
+      window.clearTimeout(slowTimer);
+      setIsSlowRequest(false);
       setSubmitting(false);
     }
   };
@@ -349,8 +375,22 @@ export default function Apply() {
                 <input
                   type="file"
                   id="cvFile"
-                  accept=".pdf,.doc,.docx"
-                  onChange={(e) => setCvFile(e.target.files?.[0] || null)}
+                  accept=".pdf,.doc,.docx,.png,.jpg,.jpeg,.webp"
+                  onChange={(e) => {
+                    const selected = e.target.files?.[0] || null;
+                    if (selected && selected.size > 10 * 1024 * 1024) {
+                      setErrorMsg(
+                        locale === "vi"
+                          ? "Dung lượng file CV tối đa 10MB."
+                          : "CV file must be 10MB or smaller."
+                      );
+                      e.target.value = "";
+                      setCvFile(null);
+                      return;
+                    }
+                    setErrorMsg("");
+                    setCvFile(selected);
+                  }}
                   style={{ padding: "0.55rem", background: "#f9fafb" }}
                 />
               </div>
@@ -378,6 +418,14 @@ export default function Apply() {
                 </span>
                 <Send size={16} strokeWidth={2.2} />
               </button>
+
+              {isSlowRequest && (
+                <p style={{ fontSize: "0.82rem", color: "#64748b", textAlign: "center", marginTop: "0.35rem" }}>
+                  {locale === "vi"
+                    ? "Máy chủ đang khởi động lại hoặc đang tải file CV (lần đầu có thể mất 15–35 giây), vui lòng đợi..."
+                    : "Server is waking up or uploading your CV (first request may take 15–35s), please wait..."}
+                </p>
+              )}
             </form>
           )}
         </div>

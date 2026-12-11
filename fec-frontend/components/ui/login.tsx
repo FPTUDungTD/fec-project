@@ -3,7 +3,7 @@
 import React, { useState, useId, useEffect } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
-import { Eye, EyeOff, ArrowRight, ArrowLeft, KeyRound } from "lucide-react";
+import { Eye, EyeOff, ArrowRight, ArrowLeft } from "lucide-react";
 import { useAuth } from "@/context/AuthContext";
 import { useLanguage } from "@/context/LanguageContext";
 import { warmUpBackend } from "@/lib/api";
@@ -70,12 +70,6 @@ export default function Login() {
     if (errors[name as keyof FormErrors]) {
       validateField(name, typeof val === "string" ? val : "");
     }
-  };
-
-  const fillDemo = (email: string, password: string) => {
-    setFormData((prev) => ({ ...prev, email, password }));
-    setErrors({});
-    setServerError("");
   };
 
   const handleSubmit = async (e: React.FormEvent<HTMLFormElement>) => {
@@ -218,31 +212,6 @@ export default function Login() {
             </p>
           )}
         </form>
-
-        <div className="divider">
-          <span>{t.auth.demoDivider}</span>
-        </div>
-
-        <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: "0.5rem" }}>
-          <button
-            type="button"
-            className="social-btn"
-            style={{ fontSize: "0.78rem", padding: "0.55rem" }}
-            onClick={() => fillDemo("admin@fec.fpt.edu.vn", "Admin@123")}
-          >
-            <KeyRound size={14} color="#dd2b2b" />
-            <span>Admin</span>
-          </button>
-          <button
-            type="button"
-            className="social-btn"
-            style={{ fontSize: "0.78rem", padding: "0.55rem" }}
-            onClick={() => fillDemo("member@fec.fpt.edu.vn", "Member@123")}
-          >
-            <KeyRound size={14} color="#059669" />
-            <span>Member</span>
-          </button>
-        </div>
 
         <footer className="login-footer">
           {t.auth.noAccount} <Link href="/register">{t.auth.signUpLink}</Link>

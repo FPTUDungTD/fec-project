@@ -8,9 +8,8 @@ import com.fec.backend.repository.*;
 import com.fec.backend.service.AuthService;
 import com.fec.backend.service.RecruitmentService;
 import lombok.RequiredArgsConstructor;
-import org.springframework.core.io.Resource;
-import org.springframework.core.io.UrlResource;
 import org.springframework.http.CacheControl;
+import org.springframework.http.ContentDisposition;
 import org.springframework.http.HttpHeaders;
 import org.springframework.http.HttpStatus;
 import org.springframework.http.MediaType;
@@ -19,8 +18,7 @@ import org.springframework.security.core.annotation.AuthenticationPrincipal;
 import org.springframework.web.bind.annotation.*;
 import org.springframework.web.multipart.MultipartFile;
 
-import java.nio.file.Files;
-import java.nio.file.Path;
+import java.nio.charset.StandardCharsets;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -84,12 +82,19 @@ public class RecruitmentController {
     }
 
     @GetMapping("/public/cv/{fileName}")
-    public ResponseEntity<Resource> downloadCv(@PathVariable String fileName) throws Exception {
-        Path path = recruitmentService.resolveCvFile(fileName);
-        Resource resource = new UrlResource(path.toUri());
+    public ResponseEntity<byte[]> downloadCv(@PathVariable String fileName) {
+        RecruitmentService.CvFilePayload payload = recruitmentService.loadCvFile(fileName);
+        ContentDisposition disposition = (payload.inlinePreview()
+                ? ContentDisposition.inline()
+                : ContentDisposition.attachment())
+                .filename(payload.fileName(), StandardCharsets.UTF_8)
+                .build();
         return ResponseEntity.ok()
-                .header(HttpHeaders.CONTENT_DISPOSITION, "inline; filename=\"" + fileName + "\"")
-                .body(resource);
+                .contentType(MediaType.parseMediaType(payload.contentType()))
+                .header(HttpHeaders.CONTENT_DISPOSITION, disposition.toString())
+                .header("X-Content-Type-Options", "nosniff")
+                .cacheControl(CacheControl.maxAge(1, TimeUnit.HOURS).cachePublic())
+                .body(payload.bytes());
     }
 
     @GetMapping("/public/avatars/{fileName}")

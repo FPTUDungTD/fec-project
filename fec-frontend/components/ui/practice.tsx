@@ -510,6 +510,22 @@ export default function PracticeView() {
               <div className="fec-card" style={{ textAlign: "center", padding: "3rem" }}>
                 {vi ? "Đang tải danh sách bài tập..." : "Loading quizzes..."}
               </div>
+            ) : quizzes.length === 0 ? (
+              <div className="fec-card" style={{ textAlign: "center", padding: "3rem" }}>
+                <BookOpen size={36} color="#dd2b2b" style={{ margin: "0 auto 0.75rem" }} />
+                <h3 style={{ fontSize: "1.1rem", fontWeight: 800, marginBottom: "0.35rem" }}>
+                  {vi ? "Chưa có bài luyện tập nào" : "No quizzes available yet"}
+                </h3>
+                <p style={{ color: "#6b7280", fontSize: "0.92rem", marginBottom: "1rem" }}>
+                  {vi
+                    ? "Ban Chuyên môn sẽ sớm cập nhật bộ đề mới. Trong lúc đó bạn có thể luyện tập cùng Gia sư AI."
+                    : "The Academic team will publish new quizzes soon. Meanwhile, practice with AI Tutor."}
+                </p>
+                <Link href="/tutor" className="fec-btn-primary">
+                  <Sparkles size={15} />
+                  <span>{vi ? "Luyện cùng Gia sư AI" : "Practice with AI Tutor"}</span>
+                </Link>
+              </div>
             ) : (
               <div className="fec-grid-2">
                 {quizzes.map((q) => (

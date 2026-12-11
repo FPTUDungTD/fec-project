@@ -3,7 +3,12 @@ package com.fec.backend;
 import com.fasterxml.jackson.databind.JsonNode;
 import com.fasterxml.jackson.databind.ObjectMapper;
 import com.fec.backend.model.Event;
+import com.fec.backend.model.LearningMaterial;
+import com.fec.backend.model.Quiz;
+import com.fec.backend.model.QuizQuestion;
 import com.fec.backend.repository.EventRepository;
+import com.fec.backend.repository.LearningMaterialRepository;
+import com.fec.backend.repository.QuizRepository;
 import org.junit.jupiter.api.Test;
 import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.boot.test.autoconfigure.web.servlet.AutoConfigureMockMvc;
@@ -14,6 +19,7 @@ import org.springframework.test.web.servlet.MockMvc;
 import org.springframework.test.web.servlet.MvcResult;
 
 import java.time.LocalDate;
+import java.util.List;
 import java.util.Map;
 
 import static org.assertj.core.api.Assertions.assertThat;
@@ -32,6 +38,12 @@ class FecBackendApplicationTests {
 
     @Autowired
     private EventRepository eventRepository;
+
+    @Autowired
+    private QuizRepository quizRepository;
+
+    @Autowired
+    private LearningMaterialRepository materialRepository;
 
     private String loginAs(String email, String password) throws Exception {
         MvcResult res = mockMvc.perform(post("/api/auth/login")
@@ -220,12 +232,50 @@ class FecBackendApplicationTests {
                 .andExpect(status().isOk())
                 .andExpect(content().contentType(MediaType.APPLICATION_PDF));
 
-        // 7. Quiz Auto-Grading + Knowledge Gap Deep-Links
+        // 7. Quiz Auto-Grading + Knowledge Gap Deep-Links (seed test quiz & matching material since DataSeeder no longer seeds sample records)
+        materialRepository.save(LearningMaterial.builder()
+                .title("Test Common Mistakes Guide")
+                .description("Common mistakes for test deep-link")
+                .category("grammar")
+                .department("ACADEMIC")
+                .format("PDF")
+                .level("Trung cấp")
+                .topicKey("common_mistakes")
+                .tags("Grammar")
+                .contentMarkdown("# Common Mistakes")
+                .build());
+
+        Quiz testQuiz = Quiz.builder()
+                .title("Test Grammar Diagnostic")
+                .description("Test quiz for automated grading")
+                .category("grammar")
+                .level("Trung cấp")
+                .durationMinutes(10)
+                .passingScore(70)
+                .quizType("MCQ")
+                .build();
+        testQuiz.setQuestions(List.of(
+                QuizQuestion.builder()
+                        .quiz(testQuiz)
+                        .questionType("MCQ")
+                        .orderIndex(1)
+                        .prompt("Which sentence is correct?")
+                        .optionA("We discuss about AI.")
+                        .optionB("We discuss AI.")
+                        .optionC("We discuss on AI.")
+                        .optionD("We discuss for AI.")
+                        .correctOption("B")
+                        .explanation("Use 'discuss + object' without 'about'.")
+                        .topicKey("common_mistakes")
+                        .build()
+        ));
+        quizRepository.save(testQuiz);
+
         MvcResult quizzesRes = mockMvc.perform(get("/api/quizzes"))
                 .andExpect(status().isOk())
                 .andReturn();
         JsonNode quizzes = objectMapper.readTree(quizzesRes.getResponse().getContentAsString());
-        assertThat(quizzes.size()).isGreaterThanOrEqualTo(2);
+        assertThat(quizzes.size()).isGreaterThanOrEqualTo(1);
         long quizId = quizzes.get(0).get("id").asLong();
 
         mockMvc.perform(post("/api/quizzes/" + quizId + "/submit")
@@ -425,5 +475,64 @@ class FecBackendApplicationTests {
         mockMvc.perform(delete("/api/admin/materials/" + uploadedMatId)
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk());
+
+        // 15. CV PDF upload serves inline with application/pdf (not raw text), and DOCX serves as attachment
+        MockMultipartFile pdfCv = new MockMultipartFile(
+                "cvFile",
+                "candidate-cv.pdf",
+                "application/octet-stream",
+                "%PDF-1.7 sample cv bytes".getBytes()
+        );
+        MvcResult cvAppRes = mockMvc.perform(multipart("/api/applications")
+                        .file(pdfCv)
+                        .param("fullName", "Tran Minh Anh")
+                        .param("studentId", "HE196677")
+                        .param("email", "anhtm.he196677@fpt.edu.vn")
+                        .param("phone", "0912000111")
+                        .param("major", "se")
+                        .param("department", "academic")
+                        .param("englishLevel", "advanced")
+                        .param("introduction", "Looking forward to joining FEC!"))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.cvUrl").isNotEmpty())
+                .andExpect(jsonPath("$.cvFileData").doesNotExist())
+                .andReturn();
+        String pdfCvUrl = objectMapper.readTree(cvAppRes.getResponse().getContentAsString()).get("cvUrl").asText();
+
+        mockMvc.perform(get(pdfCvUrl))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType(MediaType.APPLICATION_PDF))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.startsWith("inline")));
+
+        MockMultipartFile docxCv = new MockMultipartFile(
+                "cvFile",
+                "resume.docx",
+                "application/octet-stream",
+                "PK\u0003\u0004mock-docx".getBytes()
+        );
+        MvcResult docxAppRes = mockMvc.perform(multipart("/api/applications")
+                        .file(docxCv)
+                        .param("fullName", "Le Quoc Bao")
+                        .param("studentId", "HE196688")
+                        .param("email", "baolq.he196688@fpt.edu.vn")
+                        .param("phone", "0912000222")
+                        .param("major", "ib")
+                        .param("department", "pr")
+                        .param("englishLevel", "intermediate")
+                        .param("introduction", "Excited for FEC media team!"))
+                .andExpect(status().isCreated())
+                .andReturn();
+        String docxCvUrl = objectMapper.readTree(docxAppRes.getResponse().getContentAsString()).get("cvUrl").asText();
+
+        mockMvc.perform(get(docxCvUrl))
+                .andExpect(status().isOk())
+                .andExpect(content().contentType("application/vnd.openxmlformats-officedocument.wordprocessingml.document"))
+                .andExpect(header().string("Content-Disposition", org.hamcrest.Matchers.startsWith("attachment")));
+
+        // Admin application listing works via lightweight metadata projection
+        mockMvc.perform(get("/api/admin/applications")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$[0].cvFileData").doesNotExist());
     }
 }
