@@ -320,13 +320,26 @@ public class RecruitmentService {
     }
 
     @Transactional
-    public Map<String, Object> updateUserRoleAndDepartment(Long userId, String role, String department) {
+    public Map<String, Object> updateUserRoleAndDepartment(Long userId, String role, String department, User currentAdmin) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy người dùng."));
         if (role != null && !role.isBlank()) {
             String normalized = role.trim().toUpperCase();
             if (!Set.of("ADMIN", "ORGANIZER", "MEMBER", "GUEST", "PENDING").contains(normalized)) {
                 throw new ApiException(HttpStatus.BAD_REQUEST, "Role không hợp lệ: " + role);
+            }
+            boolean isCurrentlyAdmin = "ADMIN".equalsIgnoreCase(user.getRole());
+            boolean isDemotingAdmin = isCurrentlyAdmin && !"ADMIN".equals(normalized);
+            if (isDemotingAdmin) {
+                if (currentAdmin != null && currentAdmin.getUserId().equals(user.getUserId())) {
+                    throw new ApiException(HttpStatus.BAD_REQUEST, "Không thể tự hạ quyền tài khoản ADMIN của chính mình.");
+                }
+                long activeAdmins = userRepository.findAllLightOrderByCreatedAtDesc().stream()
+                        .filter(u -> "ADMIN".equalsIgnoreCase(u.getRole()) && u.isState())
+                        .count();
+                if (activeAdmins <= 1) {
+                    throw new ApiException(HttpStatus.BAD_REQUEST, "Hệ thống phải có ít nhất một tài khoản ADMIN đang hoạt động.");
+                }
             }
             user.setRole(normalized);
         }
@@ -337,9 +350,17 @@ public class RecruitmentService {
     }
 
     @Transactional
-    public Map<String, Object> updateUserState(Long userId, boolean state) {
+    public Map<String, Object> updateUserState(Long userId, boolean state, User currentAdmin) {
         User user = userRepository.findById(userId)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy người dùng."));
+        if (!state) {
+            if (currentAdmin != null && currentAdmin.getUserId().equals(user.getUserId())) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Không thể tự khóa tài khoản của chính mình.");
+            }
+            if ("ADMIN".equalsIgnoreCase(user.getRole())) {
+                throw new ApiException(HttpStatus.FORBIDDEN, "Không thể khóa tài khoản Quản trị viên (ADMIN).");
+            }
+        }
         user.setState(state);
         return authService.toUserDto(userRepository.save(user));
     }

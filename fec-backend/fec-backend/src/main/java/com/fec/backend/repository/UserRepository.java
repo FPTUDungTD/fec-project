@@ -2,8 +2,10 @@ package com.fec.backend.repository;
 
 import com.fec.backend.model.User;
 import org.springframework.data.jpa.repository.JpaRepository;
+import org.springframework.data.jpa.repository.Modifying;
 import org.springframework.data.jpa.repository.Query;
 import org.springframework.data.repository.query.Param;
+import org.springframework.transaction.annotation.Transactional;
 
 import java.util.List;
 import java.util.Optional;
@@ -58,4 +60,14 @@ public interface UserRepository extends JpaRepository<User, Long> {
 
     @Query("SELECT u.avatarData AS avatarData, u.avatarContentType AS avatarContentType FROM User u WHERE u.avatarUrl = :avatarUrl")
     Optional<AvatarBlobProjection> findAvatarBlobByAvatarUrl(@Param("avatarUrl") String avatarUrl);
+
+    @Transactional
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE User u SET u.state = true WHERE UPPER(u.role) = 'ADMIN' AND u.state = false")
+    int unlockAllAdmins();
+
+    @Transactional
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("UPDATE User u SET u.role = 'ADMIN', u.state = true WHERE LOWER(u.email) = LOWER(:email) AND (UPPER(u.role) <> 'ADMIN' OR u.state = false)")
+    int ensureCoreAdminActive(@Param("email") String email);
 }

@@ -50,6 +50,13 @@ public class DataSeeder implements CommandLineRunner {
     }
 
     private User seedCoreAccounts() {
+        int restoredCore = userRepository.ensureCoreAdminActive("admin@fec.fpt.edu.vn");
+        int unlockedAdmins = userRepository.unlockAllAdmins();
+        if (restoredCore > 0 || unlockedAdmins > 0) {
+            log.info("FEC DataSeeder restored/unlocked ADMIN accounts (restoredCore={}, unlockedAdmins={}).",
+                    restoredCore, unlockedAdmins);
+        }
+
         User admin = userRepository.findLightByEmailIgnoreCase("admin@fec.fpt.edu.vn").orElseGet(() ->
                 userRepository.save(User.builder()
                         .fullName("Nguyễn Minh Quân (FEC Admin)")

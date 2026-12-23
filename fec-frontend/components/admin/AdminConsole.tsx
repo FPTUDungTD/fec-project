@@ -28,6 +28,7 @@ import {
   Upload,
   Lock,
   Unlock,
+  Shield,
   Copy,
   Check,
   X,
@@ -318,10 +319,27 @@ export default function AdminConsole() {
   };
 
   const handleToggleUserState = async (u: AuthUser) => {
+    const isTargetAdmin = u.role?.toUpperCase() === "ADMIN";
+    const isSelf = user?.userId === u.userId;
+    if (u.state && (isTargetAdmin || isSelf)) {
+      setBanner({
+        type: "error",
+        text: isSelf
+          ? "Không thể tự khóa tài khoản của chính mình."
+          : "Không thể khóa tài khoản Quản trị viên (ADMIN).",
+      });
+      return;
+    }
     try {
       await apiFetch(`/admin/users/${u.userId}/state`, {
         method: "PUT",
         body: JSON.stringify({ state: !u.state }),
+      });
+      setBanner({
+        type: "success",
+        text: u.state
+          ? `Đã khóa tài khoản ${u.email}.`
+          : `Đã mở khóa tài khoản ${u.email}.`,
       });
       await loadAll();
     } catch (err) {
@@ -846,60 +864,90 @@ export default function AdminConsole() {
                   </tr>
                 </thead>
                 <tbody>
-                  {users.map((u) => (
-                    <tr key={u.userId}>
-                      <td>
-                        <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
-                          <UserAvatar
-                            src={u.avatarUrl}
-                            name={u.fullName || u.username}
-                            size={32}
-                            border="1px solid #e5e7eb"
-                            variant="soft"
-                          />
-                          <div>
-                            <div style={{ fontWeight: 800 }}>{u.fullName || u.username}</div>
-                            <div style={{ fontSize: "0.75rem", color: "#6b7280" }}>@{u.username}</div>
+                  {users.map((u) => {
+                    const isTargetAdmin = u.role?.toUpperCase() === "ADMIN";
+                    const isSelf = user?.userId === u.userId;
+                    const lockProtected = (isTargetAdmin || isSelf) && u.state;
+                    return (
+                      <tr key={u.userId}>
+                        <td>
+                          <div style={{ display: "flex", alignItems: "center", gap: "0.6rem" }}>
+                            <UserAvatar
+                              src={u.avatarUrl}
+                              name={u.fullName || u.username}
+                              size={32}
+                              border="1px solid #e5e7eb"
+                              variant="soft"
+                            />
+                            <div>
+                              <div style={{ fontWeight: 800 }}>
+                                {u.fullName || u.username}
+                                {isSelf && (
+                                  <span style={{ marginLeft: "0.4rem", fontSize: "0.72rem", color: "#dd2b2b", fontWeight: 700 }}>
+                                    (Bạn)
+                                  </span>
+                                )}
+                              </div>
+                              <div style={{ fontSize: "0.75rem", color: "#6b7280" }}>@{u.username}</div>
+                            </div>
                           </div>
-                        </div>
-                      </td>
-                      <td>
-                        <div>{u.email}</div>
-                        <div style={{ fontSize: "0.78rem", color: "#6b7280" }}>{u.studentId || "—"}</div>
-                      </td>
-                      <td>{u.department || "—"}</td>
-                      <td>
-                        <select
-                          className="fec-select"
-                          style={{ width: 140, padding: "0.35rem 0.6rem", fontSize: "0.82rem" }}
-                          value={u.role}
-                          onChange={(e) => handleChangeRole(u.userId, e.target.value)}
-                        >
-                          <option value="ADMIN">ADMIN</option>
-                          <option value="ORGANIZER">ORGANIZER</option>
-                          <option value="MEMBER">MEMBER</option>
-                          <option value="GUEST">GUEST</option>
-                          <option value="PENDING">PENDING</option>
-                        </select>
-                      </td>
-                      <td>
-                        <span className={`fec-pill ${u.state ? "green" : "red"}`}>
-                          {u.state ? "ACTIVE" : "LOCKED"}
-                        </span>
-                      </td>
-                      <td>
-                        <button
-                          type="button"
-                          className="fec-btn-secondary"
-                          style={{ padding: "0.35rem 0.7rem", fontSize: "0.78rem" }}
-                          onClick={() => handleToggleUserState(u)}
-                        >
-                          {u.state ? <Lock size={13} /> : <Unlock size={13} />}
-                          <span>{u.state ? "Khóa" : "Mở"}</span>
-                        </button>
-                      </td>
-                    </tr>
-                  ))}
+                        </td>
+                        <td>
+                          <div>{u.email}</div>
+                          <div style={{ fontSize: "0.78rem", color: "#6b7280" }}>{u.studentId || "—"}</div>
+                        </td>
+                        <td>{u.department || "—"}</td>
+                        <td>
+                          <select
+                            className="fec-select"
+                            style={{
+                              width: 140,
+                              padding: "0.35rem 0.6rem",
+                              fontSize: "0.82rem",
+                              opacity: isSelf ? 0.65 : 1,
+                              cursor: isSelf ? "not-allowed" : "pointer",
+                            }}
+                            value={u.role}
+                            disabled={isSelf}
+                            title={isSelf ? "Không thể tự đổi vai trò của chính mình" : undefined}
+                            onChange={(e) => handleChangeRole(u.userId, e.target.value)}
+                          >
+                            <option value="ADMIN">ADMIN</option>
+                            <option value="ORGANIZER">ORGANIZER</option>
+                            <option value="MEMBER">MEMBER</option>
+                            <option value="GUEST">GUEST</option>
+                            <option value="PENDING">PENDING</option>
+                          </select>
+                        </td>
+                        <td>
+                          <span className={`fec-pill ${u.state ? "green" : "red"}`}>
+                            {u.state ? "ACTIVE" : "LOCKED"}
+                          </span>
+                        </td>
+                        <td>
+                          {lockProtected ? (
+                            <span
+                              className="fec-pill blue"
+                              title="Không thể khóa tài khoản Quản trị viên (ADMIN)"
+                              style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
+                            >
+                              <Shield size={13} /> Được bảo vệ
+                            </span>
+                          ) : (
+                            <button
+                              type="button"
+                              className="fec-btn-secondary"
+                              style={{ padding: "0.35rem 0.7rem", fontSize: "0.78rem" }}
+                              onClick={() => handleToggleUserState(u)}
+                            >
+                              {u.state ? <Lock size={13} /> : <Unlock size={13} />}
+                              <span>{u.state ? "Khóa" : "Mở"}</span>
+                            </button>
+                          )}
+                        </td>
+                      </tr>
+                    );
+                  })}
                 </tbody>
               </table>
             </div>

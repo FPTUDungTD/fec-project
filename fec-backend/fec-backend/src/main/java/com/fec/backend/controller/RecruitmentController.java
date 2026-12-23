@@ -165,21 +165,23 @@ public class RecruitmentController {
     @PutMapping("/admin/users/{id}/role")
     public ResponseEntity<Map<String, Object>> updateUserRole(
             @PathVariable Long id,
-            @RequestBody Map<String, String> body
+            @RequestBody Map<String, String> body,
+            @AuthenticationPrincipal User admin
     ) {
         return ResponseEntity.ok(recruitmentService.updateUserRoleAndDepartment(
-                id, body.get("role"), body.get("department")
+                id, body.get("role"), body.get("department"), admin
         ));
     }
 
     @PutMapping("/admin/users/{id}/state")
     public ResponseEntity<Map<String, Object>> updateUserState(
             @PathVariable Long id,
-            @RequestBody Map<String, Object> body
+            @RequestBody Map<String, Object> body,
+            @AuthenticationPrincipal User admin
     ) {
         boolean state = Boolean.TRUE.equals(body.get("state"))
                 || "true".equalsIgnoreCase(String.valueOf(body.get("state")));
-        return ResponseEntity.ok(recruitmentService.updateUserState(id, state));
+        return ResponseEntity.ok(recruitmentService.updateUserState(id, state, admin));
     }
 
     @GetMapping("/admin/email-logs")

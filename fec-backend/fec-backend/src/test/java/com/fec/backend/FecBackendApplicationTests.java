@@ -534,5 +534,66 @@ class FecBackendApplicationTests {
                         .header("Authorization", "Bearer " + adminToken))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$[0].cvFileData").doesNotExist());
+
+        // 16. Admin account protection: cannot lock ADMIN / self or self-demote, while non-admin lock/unlock works
+        MvcResult adminMeRes = mockMvc.perform(get("/api/auth/me")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andReturn();
+        long adminUserId = objectMapper.readTree(adminMeRes.getResponse().getContentAsString()).get("userId").asLong();
+        long guestUserId = regJson.get("user").get("userId").asLong();
+
+        // Admin cannot lock themselves
+        mockMvc.perform(put("/api/admin/users/" + adminUserId + "/state")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("state", false))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").isNotEmpty());
+
+        // Admin cannot demote themselves
+        mockMvc.perform(put("/api/admin/users/" + adminUserId + "/role")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("role", "MEMBER"))))
+                .andExpect(status().isBadRequest())
+                .andExpect(jsonPath("$.message").isNotEmpty());
+
+        // Promote guest to ADMIN -> another ADMIN still cannot lock an ADMIN account
+        mockMvc.perform(put("/api/admin/users/" + guestUserId + "/role")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("role", "ADMIN"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("ADMIN"));
+
+        mockMvc.perform(put("/api/admin/users/" + guestUserId + "/state")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("state", false))))
+                .andExpect(status().isForbidden())
+                .andExpect(jsonPath("$.message").isNotEmpty());
+
+        // Demote second admin back to MEMBER -> now locking and unlocking works normally
+        mockMvc.perform(put("/api/admin/users/" + guestUserId + "/role")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("role", "MEMBER"))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.role").value("MEMBER"));
+
+        mockMvc.perform(put("/api/admin/users/" + guestUserId + "/state")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("state", false))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value(false));
+
+        mockMvc.perform(put("/api/admin/users/" + guestUserId + "/state")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of("state", true))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.state").value(true));
     }
 }
