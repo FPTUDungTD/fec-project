@@ -238,6 +238,39 @@
     background-color: #fef2f2;
     color: rgb(221, 43, 43);
   }
+  .mobile-nav-group {
+    margin: 0.25rem 0;
+    padding: 0.5rem 0.65rem;
+    border-radius: 0.65rem;
+    background: #fafafa;
+    border: 1px solid #f1f5f9;
+  }
+  .mobile-nav-group-label {
+    font-size: 0.72rem;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: rgb(221, 43, 43);
+    padding: 0.15rem 0.35rem 0.35rem;
+  }
+  .mobile-nav-group-items {
+    display: flex;
+    flex-direction: column;
+    gap: 0.15rem;
+  }
+  .mobile-nav-sublink {
+    padding: 0.5rem 0.65rem;
+    font-size: 0.9rem;
+    font-weight: 600;
+    color: #374151;
+    text-decoration: none;
+    border-radius: 0.45rem;
+    transition: all 0.18s ease;
+  }
+  .mobile-nav-sublink:hover {
+    background-color: #fef2f2;
+    color: rgb(221, 43, 43);
+  }
   .mobile-menu-auth {
     display: grid;
     grid-template-columns: 1fr 1fr;

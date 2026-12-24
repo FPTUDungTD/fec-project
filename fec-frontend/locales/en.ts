@@ -15,6 +15,12 @@ export const en = {
     home: "Home",
     event: "Events",
     activity: "Activities",
+    learningHub: "Learning Hub",
+    learningHubItems: {
+      materialDesc: "Grammar guides, vocabulary & IELTS packs",
+      practiceDesc: "Auto-graded English practice quizzes",
+      tutorDesc: "24/7 AI speaking & writing feedback",
+    },
     material: "Materials",
     practice: "Practice",
     tutor: "AI Tutor",
@@ -69,6 +75,56 @@ export const en = {
         desc: "Supporting generations of FPTU students.",
       },
     ],
+    socialProof: {
+      eyebrow: "Real members — real growth",
+      testimonialsTitle: "What our members say",
+      testimonialsSubtitle: "Honest reflections from current members and alumni who grew their English with FEC.",
+      testimonials: [
+        {
+          name: "Nguyen Minh Anh",
+          role: "K18 Software Engineering • Academic Board",
+          quote: "Before joining FEC, I froze whenever I had to speak English. Thanks to the judgment-free Weekly ESC sessions, I became confident presenting in English and scored IELTS 7.0.",
+          badge: "IELTS 7.0",
+        },
+        {
+          name: "Tran Quoc Bao",
+          role: "K17 International Business • Alumni",
+          quote: "FEC sharpened both my speaking fluency and teamwork skills through international exchange tours and workshops. It became the strongest highlight on my internship resume.",
+          badge: "Alumni",
+        },
+        {
+          name: "Le Thao Vy",
+          role: "K19 Multimedia Communications • Media Board",
+          quote: "The vibe truly lives up to Be Nice – Be Kind – Be Smart. I picked up practical academic vocabulary while meeting some of the most supportive friends on campus.",
+          badge: "Active Member",
+        },
+      ],
+      galleryTitle: "Real moments at FEC",
+      gallerySubtitle: "Snapshots from our weekly speaking sessions, workshops, and club departments in action.",
+      galleryCta: "Explore activities",
+      gallery: [
+        {
+          image: "/Ban_chuyen_mon.jpg",
+          tag: "Academic",
+          caption: "Weekly ESC, Debate drills & IELTS/TOEIC workshops",
+        },
+        {
+          image: "/Ban_noi_dung.jpg",
+          tag: "Content & Events",
+          caption: "Creative games, Amazing Race & speaking contests",
+        },
+        {
+          image: "/Ban_doi_noi.jpg",
+          tag: "Internal Relations",
+          caption: "Guest speakers & international student exchanges at FPTU",
+        },
+        {
+          image: "/Ban_Truyen_Thong.jpg",
+          tag: "Media",
+          caption: "Capturing FEC stories and campus English culture",
+        },
+      ],
+    },
   },
   about: {
     badge: "",

@@ -67,6 +67,7 @@ export default function AiNavigator() {
   const { locale } = useLanguage();
 
   const [open, setOpen] = useState(false);
+  const [isNearFooter, setIsNearFooter] = useState(false);
   const [input, setInput] = useState("");
   const [loading, setLoading] = useState(false);
   const [autoNavigate, setAutoNavigate] = useState(true);
@@ -160,6 +161,24 @@ export default function AiNavigator() {
     window.addEventListener("keydown", onKeyDown);
     return () => window.removeEventListener("keydown", onKeyDown);
   }, [open]);
+
+  // Keep comfortable clearance above the dark footer so the Guide FAB never crowds its top border
+  useEffect(() => {
+    if (typeof window === "undefined" || typeof IntersectionObserver === "undefined") return;
+    const footerEl = document.querySelector("footer.Footer");
+    if (!footerEl) return;
+
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          setIsNearFooter(entry.isIntersecting);
+        }
+      },
+      { threshold: 0.02 }
+    );
+    observer.observe(footerEl);
+    return () => observer.disconnect();
+  }, [pathname]);
 
   const navigateTo = (path: string) => {
     if (!path || !path.startsWith("/")) return;
@@ -280,7 +299,7 @@ export default function AiNavigator() {
   }
 
   return (
-    <div className="ai-nav-root">
+    <div className={`ai-nav-root ${isNearFooter && !open ? "is-above-footer" : ""}`}>
       {open ? (
         <section
           className="ai-nav-panel"

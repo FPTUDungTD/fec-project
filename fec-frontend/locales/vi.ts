@@ -15,6 +15,12 @@ export const vi = {
     home: "Trang chủ",
     event: "Sự kiện",
     activity: "Hoạt động",
+    learningHub: "Học tập",
+    learningHubItems: {
+      materialDesc: "Ngữ pháp, từ vựng & kho đề IELTS",
+      practiceDesc: "Quiz trắc nghiệm tự chấm điểm",
+      tutorDesc: "Hỏi đáp & sửa bài viết 24/7 cùng AI",
+    },
     material: "Tài liệu",
     practice: "Luyện tập",
     tutor: "Gia sư AI",
@@ -69,6 +75,56 @@ export const vi = {
         desc: "Đồng hành cùng nhiều thế hệ sinh viên FPTU.",
       },
     ],
+    socialProof: {
+      eyebrow: "Cộng đồng người thật — trải nghiệm thật",
+      testimonialsTitle: "Thành viên nói gì về FEC?",
+      testimonialsSubtitle: "Những chia sẻ chân thực từ các bạn sinh viên và cựu thành viên đã đồng hành cùng CLB.",
+      testimonials: [
+        {
+          name: "Nguyễn Minh Anh",
+          role: "K18 Kỹ thuật phần mềm • Ban Chuyên môn",
+          quote: "Trước khi vào FEC mình rất ngại mở miệng nói tiếng Anh. Nhờ các buổi Weekly ESC không phán xét, sau 1 kỳ mình đã tự tin thuyết trình bằng tiếng Anh và đạt IELTS 7.0.",
+          badge: "IELTS 7.0",
+        },
+        {
+          name: "Trần Quốc Bảo",
+          role: "K17 Kinh doanh quốc tế • Cựu thành viên",
+          quote: "FEC không chỉ giúp mình cải thiện phản xạ giao tiếp mà còn rèn kỹ năng dẫn tour sinh viên quốc tế và làm việc nhóm. Đây là điểm sáng lớn nhất trong CV khi mình đi thực tập.",
+          badge: "Cựu thành viên",
+        },
+        {
+          name: "Lê Thảo Vy",
+          role: "K19 Truyền thông đa phương tiện • Ban Truyền thông",
+          quote: "Không khí CLB cực kỳ thân thiện đúng tinh thần Be Nice – Be Kind – Be Smart. Vừa học được nhiều từ vựng học thuật, vừa có thêm những người bạn siêu năng lượng.",
+          badge: "Thành viên tích cực",
+        },
+      ],
+      galleryTitle: "Khoảnh khắc thực tế tại FEC",
+      gallerySubtitle: "Hình ảnh sinh hoạt, sự kiện và hoạt động thường niên của các ban trong CLB.",
+      galleryCta: "Xem thêm hoạt động",
+      gallery: [
+        {
+          image: "/Ban_chuyen_mon.jpg",
+          tag: "Ban Chuyên môn",
+          caption: "Weekly ESC, Debate & Workshop học thuật IELTS/TOEIC",
+        },
+        {
+          image: "/Ban_noi_dung.jpg",
+          tag: "Ban Nội dung",
+          caption: "Sân chơi sáng tạo, Amazing Race & cuộc thi hùng biện",
+        },
+        {
+          image: "/Ban_doi_noi.jpg",
+          tag: "Ban Đối nội",
+          caption: "Kết nối diễn giả & giao lưu cùng sinh viên quốc tế tại FPTU",
+        },
+        {
+          image: "/Ban_Truyen_Thong.jpg",
+          tag: "Ban Truyền thông",
+          caption: "Lan tỏa tinh thần tiếng Anh và năng lượng tuổi trẻ FEC",
+        },
+      ],
+    },
   },
   about: {
     badge: "",

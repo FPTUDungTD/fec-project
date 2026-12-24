@@ -4,12 +4,40 @@ import Link from "next/link";
 import SubNav from "./subnav";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
-import { ArrowRight, Compass } from "lucide-react";
+import { ArrowRight, Award, Compass } from "lucide-react";
 import "./hero.css";
 
 export default function Hero() {
   const { t, locale } = useLanguage();
-  const { isClubMember, isStaff, recruitment } = useAuth();
+  const { isClubMember, recruitment } = useAuth();
+  const vi = locale === "vi";
+
+  const primaryCta = isClubMember
+    ? {
+        href: "/practice",
+        label: vi ? "Bắt đầu luyện tập" : "Start Practicing",
+      }
+    : recruitment.recruitmentOpen
+      ? {
+          href: "/apply",
+          label: t.hero.joinNow,
+        }
+      : {
+          href: "/event",
+          label: vi ? "Khám phá sự kiện" : "Explore Events",
+        };
+
+  const secondaryCta = isClubMember
+    ? {
+        href: "/verify",
+        label: vi ? "Tra cứu chứng chỉ" : "Verify Certificate",
+        icon: "verify" as const,
+      }
+    : {
+        href: "/about",
+        label: t.hero.discoverMore,
+        icon: "discover" as const,
+      };
 
   return (
     <section className="hero-section">
@@ -24,33 +52,17 @@ export default function Hero() {
         </h1>
         <p className="hero-desc hero-enter hero-enter--2">{t.hero.desc}</p>
         <div className="hero-actions hero-enter hero-enter--3">
-          {isClubMember ? (
-            <Link href={isStaff ? "/admin" : "/dashboard"} className="btn-primary">
-              <span>
-                {isStaff
-                  ? locale === "vi"
-                    ? "Vào trang Quản trị"
-                    : "Admin Console"
-                  : locale === "vi"
-                    ? "Xem tiến độ của tôi"
-                    : "My Dashboard"}
-              </span>
-              <ArrowRight size={18} strokeWidth={2.2} />
-            </Link>
-          ) : recruitment.recruitmentOpen ? (
-            <Link href="/apply" className="btn-primary">
-              <span>{t.hero.joinNow}</span>
-              <ArrowRight size={18} strokeWidth={2.2} />
-            </Link>
-          ) : (
-            <Link href="/event" className="btn-primary">
-              <span>{t.features.eventAction}</span>
-              <ArrowRight size={18} strokeWidth={2.2} />
-            </Link>
-          )}
-          <Link href={isClubMember ? "/event" : "/about"} className="btn-secondary">
-            <Compass size={18} strokeWidth={2.2} />
-            <span>{isClubMember ? t.features.eventAction : t.hero.discoverMore}</span>
+          <Link href={primaryCta.href} className="btn-primary">
+            <span>{primaryCta.label}</span>
+            <ArrowRight size={18} strokeWidth={2.3} />
+          </Link>
+          <Link href={secondaryCta.href} className="btn-secondary">
+            {secondaryCta.icon === "verify" ? (
+              <Award size={16} strokeWidth={2} />
+            ) : (
+              <Compass size={16} strokeWidth={2} />
+            )}
+            <span>{secondaryCta.label}</span>
           </Link>
         </div>
       </div>

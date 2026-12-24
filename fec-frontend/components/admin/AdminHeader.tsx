@@ -43,7 +43,10 @@ export default function AdminHeader() {
           flexWrap: "wrap",
         }}
       >
-        <div style={{ display: "flex", alignItems: "center", gap: "0.85rem" }}>
+        <div
+          data-fec-brand-target="true"
+          style={{ display: "flex", alignItems: "center", gap: "0.85rem" }}
+        >
           <div
             style={{
               background: "#ffffff",

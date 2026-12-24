@@ -156,16 +156,23 @@
   color: #dd2b2b;
 }
 
-/* --- Center Sculpted Wordmark (Baseline Mask Reveal) --- */
+/* --- Center Sculpted Wordmark (Baseline Mask Reveal + Fly to Navbar Brand) --- */
 .fec-intro-center {
   position: relative;
-  z-index: 3;
+  z-index: 5;
   display: flex;
   flex-direction: column;
   align-items: center;
   text-align: center;
   padding: 0 1.5rem;
   pointer-events: none;
+  transform: translate3d(0, 0, 0) scale(1);
+  transform-origin: center center;
+  will-change: transform, opacity;
+}
+
+.fec-intro-overlay.is-exiting .fec-intro-center {
+  animation: fecBrandFlyToNavbar 0.78s cubic-bezier(0.76, 0, 0.24, 1) 0.04s forwards;
 }
 
 .fec-wordmark-row {
@@ -189,7 +196,8 @@
   color: #ffffff;
   transform: translate3d(0, 110%, 0);
   animation: fecLetterReveal 0.62s cubic-bezier(0.76, 0, 0.24, 1) forwards;
-  will-change: transform, opacity;
+  transition: color 0.5s ease;
+  will-change: transform, opacity, color;
 }
 
 .fec-letter--0 {
@@ -204,17 +212,9 @@
 }
 
 .fec-intro-overlay.is-exiting .fec-letter {
-  animation: fecLetterExit 0.32s cubic-bezier(0.76, 0, 0.24, 1) forwards;
-}
-
-.fec-intro-overlay.is-exiting .fec-letter--0 {
-  animation-delay: 0s;
-}
-.fec-intro-overlay.is-exiting .fec-letter--1 {
-  animation-delay: 0.03s;
-}
-.fec-intro-overlay.is-exiting .fec-letter--2 {
-  animation-delay: 0.06s;
+  transform: translate3d(0, 0, 0);
+  animation: none;
+  color: #dd2b2b;
 }
 
 .fec-subtitle-mask {
@@ -231,11 +231,25 @@
   color: rgba(255, 255, 255, 0.72);
   transform: translate3d(0, 115%, 0);
   animation: fecLetterReveal 0.56s cubic-bezier(0.76, 0, 0.24, 1) 0.22s forwards;
-  will-change: transform, opacity;
+  transition: color 0.5s ease, letter-spacing 0.55s ease;
+  will-change: transform, opacity, color;
 }
 
 .fec-intro-overlay.is-exiting .fec-subtitle-text {
-  animation: fecLetterExit 0.26s cubic-bezier(0.76, 0, 0.24, 1) 0.02s forwards;
+  transform: translate3d(0, 0, 0);
+  animation: none;
+  color: #6b7280;
+  letter-spacing: 0.14em;
+}
+
+/* Handoff: hide real navbar brand while intro enters, cross-fade in right as flying brand lands */
+.fec-page-stage[data-intro-phase="entering"] [data-fec-brand-target="true"] {
+  opacity: 0;
+}
+
+.fec-page-stage[data-intro-phase="exiting"] [data-fec-brand-target="true"] {
+  opacity: 0;
+  animation: fecNavbarBrandLand 0.3s cubic-bezier(0.16, 1, 0.3, 1) 0.58s forwards;
 }
 
 /* --- Full-width Surgical Crimson Hairline Progress --- */
@@ -304,14 +318,31 @@
   }
 }
 
-@keyframes fecLetterExit {
+@keyframes fecBrandFlyToNavbar {
   0% {
-    transform: translate3d(0, 0, 0);
+    transform: translate3d(0, 0, 0) scale(1);
+    opacity: 1;
+  }
+  72% {
+    transform: translate3d(var(--fec-fly-x, 0px), var(--fec-fly-y, -220px), 0)
+      scale(var(--fec-fly-scale, 0.3));
     opacity: 1;
   }
   100% {
-    transform: translate3d(0, -112%, 0);
+    transform: translate3d(var(--fec-fly-x, 0px), var(--fec-fly-y, -220px), 0)
+      scale(var(--fec-fly-scale, 0.3));
     opacity: 0;
+  }
+}
+
+@keyframes fecNavbarBrandLand {
+  0% {
+    opacity: 0;
+    transform: scale(0.96);
+  }
+  100% {
+    opacity: 1;
+    transform: scale(1);
   }
 }
 
@@ -399,7 +430,9 @@
     display: none !important;
   }
   .fec-page-stage.is-intro-revealing,
-  .fec-page-stage.is-route-entering {
+  .fec-page-stage.is-route-entering,
+  .fec-page-stage [data-fec-brand-target="true"] {
     animation: none !important;
+    opacity: 1 !important;
   }
 }

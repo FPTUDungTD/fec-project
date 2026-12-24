@@ -59,7 +59,12 @@ export default function Narbar() {
   return (
     <header className="Header">
       <div className="Header-container">
-        <Link href="/" className="Header-left" onClick={() => setMobileMenuOpen(false)}>
+        <Link
+          href="/"
+          className="Header-left"
+          data-fec-brand-target="true"
+          onClick={() => setMobileMenuOpen(false)}
+        >
           <div className="Header-logo-badge">FEC</div>
           <div className="Header-text">
             <h1>FEC</h1>
@@ -229,15 +234,20 @@ export default function Narbar() {
             <Link href="/activity" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
               {t.subnav.activity}
             </Link>
-            <Link href="/material" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
-              {t.subnav.material}
-            </Link>
-            <Link href="/practice" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
-              {t.subnav.practice}
-            </Link>
-            <Link href="/tutor" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
-              {t.subnav.tutor}
-            </Link>
+            <div className="mobile-nav-group">
+              <div className="mobile-nav-group-label">{t.subnav.learningHub}</div>
+              <div className="mobile-nav-group-items">
+                <Link href="/material" className="mobile-nav-sublink" onClick={() => setMobileMenuOpen(false)}>
+                  {t.subnav.material}
+                </Link>
+                <Link href="/practice" className="mobile-nav-sublink" onClick={() => setMobileMenuOpen(false)}>
+                  {t.subnav.practice}
+                </Link>
+                <Link href="/tutor" className="mobile-nav-sublink" onClick={() => setMobileMenuOpen(false)}>
+                  {t.subnav.tutor}
+                </Link>
+              </div>
+            </div>
             <Link href="/verify" className="mobile-nav-link" onClick={() => setMobileMenuOpen(false)}>
               {t.subnav.verify}
             </Link>

@@ -1,7 +1,7 @@
-/* Khung bao toàn bộ khu vực Flex thành tích */
+/* Khung bao toàn bộ khu vực Flex thành tích & Social Proof */
 .stats-section {
   width: 100%;
-  padding: 5rem 1.5rem 6rem;
+  padding: 4.5rem 1.5rem 5.5rem;
   background: linear-gradient(180deg, #ffffff 0%, #fff7f7 100%);
   display: flex;
   justify-content: center;
@@ -21,7 +21,7 @@
 .stats-header {
   text-align: center;
   max-width: 700px;
-  margin-bottom: 4rem;
+  margin-bottom: 3.25rem;
 }
 
 .stats-badge {
@@ -59,30 +59,8 @@
 .stats-grid {
   display: grid;
   grid-template-columns: repeat(4, 1fr);
-  gap: 1.75rem;
+  gap: 1.5rem;
   width: 100%;
-}
-
-@media (max-width: 950px) {
-  .stats-grid {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 550px) {
-  .stats-grid {
-    grid-template-columns: 1fr;
-    gap: 1.25rem;
-  }
-  .stats-section {
-    padding: 3rem 1rem 3.5rem;
-  }
-  .stats-header {
-    margin-bottom: 2rem;
-  }
-  .stats-title {
-    font-size: 1.75rem;
-  }
 }
 
 /* Từng thẻ Flex */
@@ -95,12 +73,13 @@
   background: #ffffff;
   border: 1px solid rgba(221, 43, 43, 0.15);
   border-radius: 1.25rem;
-  padding: 2.25rem 1.5rem;
+  padding: 2rem 1.4rem;
   text-align: center;
   box-shadow: 0 4px 15px rgba(221, 43, 43, 0.04);
   transition: all 0.3s ease;
   position: relative;
   overflow: hidden;
+  box-sizing: border-box;
 }
 
 /* Điểm nhấn vạch đỏ ở đỉnh mỗi thẻ */
@@ -127,21 +106,22 @@
   width: 80px;
 }
 
-/* Con số to nổi bật */
+/* Con số to nổi bật (tabular-nums tránh rung ngang khi count-up) */
 .stat-number {
   font-size: 2.75rem;
   font-weight: 900;
   color: rgb(221, 43, 43);
   margin-bottom: 0.5rem;
   letter-spacing: -0.02em;
+  font-variant-numeric: tabular-nums;
 }
 
 /* Nhãn tên số liệu */
 .stat-label {
-  font-size: 1.1rem;
+  font-size: 1.08rem;
   font-weight: 700;
   color: #1f2937;
-  margin-bottom: 0.65rem;
+  margin-bottom: 0.55rem;
 }
 
 /* Mô tả ngắn */
@@ -150,4 +130,294 @@
   color: #64748b;
   line-height: 1.5;
   margin: 0;
+}
+
+/* =========================================================
+   Social Proof: Member Testimonials
+   ========================================================= */
+.social-proof-block {
+  width: 100%;
+  margin-top: 4.5rem;
+}
+
+.social-proof-header {
+  text-align: center;
+  max-width: 660px;
+  margin: 0 auto 2.25rem;
+}
+
+.social-proof-eyebrow {
+  display: inline-block;
+  font-size: 0.76rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: rgb(221, 43, 43);
+  background: rgba(221, 43, 43, 0.08);
+  padding: 0.3rem 0.85rem;
+  border-radius: 9999px;
+  margin-bottom: 0.75rem;
+}
+
+.social-proof-title {
+  font-size: 1.75rem;
+  font-weight: 800;
+  color: #111827;
+  margin: 0 0 0.55rem;
+  line-height: 1.25;
+}
+
+.social-proof-subtitle {
+  font-size: 0.96rem;
+  color: #64748b;
+  line-height: 1.6;
+  margin: 0;
+}
+
+.testimonials-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1.5rem;
+  width: 100%;
+}
+
+.testimonial-reveal-cell {
+  height: 100%;
+}
+
+.testimonial-card {
+  height: 100%;
+  background: #ffffff;
+  border: 1px solid #f1f5f9;
+  border-radius: 1.15rem;
+  padding: 1.6rem 1.5rem;
+  box-shadow: 0 6px 20px rgba(15, 23, 42, 0.045);
+  display: flex;
+  flex-direction: column;
+  justify-content: space-between;
+  gap: 1.15rem;
+  box-sizing: border-box;
+  transition: transform 0.25s ease, border-color 0.25s ease, box-shadow 0.25s ease;
+}
+
+.testimonial-card:hover {
+  transform: translateY(-4px);
+  border-color: rgba(221, 43, 43, 0.28);
+  box-shadow: 0 14px 28px -8px rgba(221, 43, 43, 0.12);
+}
+
+.testimonial-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem;
+}
+
+.testimonial-quote-icon {
+  width: 34px;
+  height: 34px;
+  border-radius: 0.65rem;
+  background: #fef2f2;
+  color: rgb(221, 43, 43);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.testimonial-badge {
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: #b91c1c;
+  background: #fee2e2;
+  padding: 0.22rem 0.6rem;
+  border-radius: 9999px;
+}
+
+.testimonial-quote {
+  font-size: 0.92rem;
+  color: #334155;
+  line-height: 1.65;
+  margin: 0;
+  flex: 1;
+}
+
+.testimonial-author {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  padding-top: 0.9rem;
+  border-top: 1px solid #f1f5f9;
+}
+
+.testimonial-author-meta {
+  min-width: 0;
+}
+
+.testimonial-author-name {
+  font-size: 0.92rem;
+  font-weight: 800;
+  color: #111827;
+  line-height: 1.25;
+}
+
+.testimonial-author-role {
+  font-size: 0.78rem;
+  color: #64748b;
+  line-height: 1.35;
+  margin-top: 2px;
+}
+
+/* =========================================================
+   Real Club Activity Photo Strip
+   ========================================================= */
+.club-gallery-block {
+  width: 100%;
+  margin-top: 3.75rem;
+}
+
+.club-gallery-header {
+  display: flex;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 1rem;
+  margin-bottom: 1.5rem;
+  flex-wrap: wrap;
+}
+
+.club-gallery-title {
+  font-size: 1.45rem;
+  font-weight: 800;
+  color: #111827;
+  margin: 0 0 0.3rem;
+}
+
+.club-gallery-subtitle {
+  font-size: 0.92rem;
+  color: #64748b;
+  margin: 0;
+}
+
+.club-gallery-link {
+  display: inline-flex;
+  align-items: center;
+  gap: 0.4rem;
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: rgb(221, 43, 43);
+  text-decoration: none;
+  padding: 0.48rem 0.95rem;
+  border-radius: 9999px;
+  border: 1px solid rgba(221, 43, 43, 0.28);
+  background: #ffffff;
+  transition: all 0.2s ease;
+}
+
+.club-gallery-link:hover {
+  background: rgb(221, 43, 43);
+  color: #ffffff;
+  border-color: rgb(221, 43, 43);
+}
+
+.club-gallery-grid {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1.15rem;
+  width: 100%;
+}
+
+.club-gallery-card {
+  margin: 0;
+  border-radius: 1rem;
+  overflow: hidden;
+  background: #0f172a;
+  box-shadow: 0 8px 22px rgba(15, 23, 42, 0.08);
+  border: 1px solid rgba(15, 23, 42, 0.06);
+}
+
+.club-gallery-img-wrap {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 4 / 3;
+  overflow: hidden;
+}
+
+.club-gallery-img {
+  object-fit: cover;
+  transition: transform 0.45s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.club-gallery-card:hover .club-gallery-img {
+  transform: scale(1.06);
+}
+
+.club-gallery-overlay {
+  position: absolute;
+  inset: 0;
+  background: linear-gradient(
+    to top,
+    rgba(11, 15, 25, 0.88) 0%,
+    rgba(11, 15, 25, 0.34) 48%,
+    rgba(11, 15, 25, 0.04) 100%
+  );
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  align-items: flex-start;
+  padding: 0.95rem;
+  gap: 0.35rem;
+}
+
+.club-gallery-tag {
+  font-size: 0.68rem;
+  font-weight: 800;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #ffffff;
+  background: rgba(221, 43, 43, 0.92);
+  padding: 0.2rem 0.55rem;
+  border-radius: 9999px;
+}
+
+.club-gallery-caption {
+  font-size: 0.82rem;
+  font-weight: 600;
+  color: #f8fafc;
+  line-height: 1.38;
+}
+
+@media (max-width: 980px) {
+  .stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+  .testimonials-grid {
+    grid-template-columns: 1fr;
+  }
+  .club-gallery-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 550px) {
+  .stats-grid {
+    grid-template-columns: 1fr;
+    gap: 1.15rem;
+  }
+  .club-gallery-grid {
+    grid-template-columns: 1fr;
+  }
+  .stats-section {
+    padding: 3rem 1rem 3.5rem;
+  }
+  .stats-header {
+    margin-bottom: 2rem;
+  }
+  .stats-title {
+    font-size: 1.75rem;
+  }
+  .social-proof-block {
+    margin-top: 3rem;
+  }
+  .social-proof-title {
+    font-size: 1.45rem;
+  }
 }

@@ -6,6 +6,12 @@ import "./PageEntrance.css";
 
 type IntroPhase = "entering" | "exiting" | "done";
 
+interface FlyTarget {
+  dx: number;
+  dy: number;
+  scale: number;
+}
+
 const SHUTTER_COLUMNS = [0, 1, 2, 3, 4];
 const WORDMARK_LETTERS = ["F", "E", "C"];
 
@@ -17,10 +23,12 @@ export default function PageEntrance({
   const pathname = usePathname();
   const [introPhase, setIntroPhase] = useState<IntroPhase>("entering");
   const [counter, setCounter] = useState<number>(0);
+  const [flyTarget, setFlyTarget] = useState<FlyTarget>({ dx: 0, dy: -220, scale: 0.3 });
   const [isIntroRevealing, setIsIntroRevealing] = useState<boolean>(false);
   const [isRouteEntering, setIsRouteEntering] = useState<boolean>(false);
   const [routeSweepKey, setRouteSweepKey] = useState<number>(0);
 
+  const centerRef = useRef<HTMLDivElement | null>(null);
   const prevPathnameRef = useRef<string | null>(null);
   const introPhaseRef = useRef<IntroPhase>("entering");
   const rafRef = useRef<number | null>(null);
@@ -36,6 +44,22 @@ export default function PageEntrance({
       rafRef.current = null;
     }
 
+    // Measure exact FLIP delta so "FEC - FPTU ENGLISH CLUB" glides into the navbar brand title
+    if (typeof document !== "undefined") {
+      const target = document.querySelector<HTMLElement>('[data-fec-brand-target="true"]');
+      const source = centerRef.current;
+      if (target && source) {
+        const tRect = target.getBoundingClientRect();
+        const sRect = source.getBoundingClientRect();
+        if (tRect.width > 0 && sRect.width > 0) {
+          const dx = Math.round(tRect.left + tRect.width / 2 - (sRect.left + sRect.width / 2));
+          const dy = Math.round(tRect.top + tRect.height / 2 - (sRect.top + sRect.height / 2));
+          const scale = Math.max(0.22, Math.min(0.45, Number((tRect.width / sRect.width).toFixed(3))));
+          setFlyTarget({ dx, dy, scale });
+        }
+      }
+    }
+
     setCounter(100);
     setIsIntroRevealing(true);
     setIntroPhase("exiting");
@@ -46,14 +70,14 @@ export default function PageEntrance({
     doneTimerRef.current = window.setTimeout(() => {
       introPhaseRef.current = "done";
       setIntroPhase("done");
-    }, 860);
+    }, 900);
 
     if (revealTimerRef.current !== null) {
       window.clearTimeout(revealTimerRef.current);
     }
     revealTimerRef.current = window.setTimeout(() => {
       setIsIntroRevealing(false);
-    }, 920);
+    }, 940);
   }, []);
 
   // Architectural counter + shutter reveal on initial page load
@@ -150,6 +174,11 @@ export default function PageEntrance({
   }, [pathname]);
 
   const formattedCounter = String(counter).padStart(2, "0");
+  const centerFlyStyle = {
+    "--fec-fly-x": `${flyTarget.dx}px`,
+    "--fec-fly-y": `${flyTarget.dy}px`,
+    "--fec-fly-scale": `${flyTarget.scale}`,
+  } as React.CSSProperties;
 
   return (
     <>
@@ -196,14 +225,16 @@ export default function PageEntrance({
             </div>
           </div>
 
-          {/* Center Sculpted Editorial Typography */}
-          <div className="fec-intro-center">
+          {/* Center Sculpted Editorial Typography — Glides into Navbar Brand Title */}
+          <div
+            ref={centerRef}
+            className="fec-intro-center"
+            style={centerFlyStyle}
+          >
             <div className="fec-wordmark-row">
               {WORDMARK_LETTERS.map((letter, idx) => (
                 <span key={letter} className="fec-letter-mask">
-                  <span
-                    className={`fec-letter fec-letter--${idx}`}
-                  >
+                  <span className={`fec-letter fec-letter--${idx}`}>
                     {letter}
                   </span>
                 </span>
@@ -235,6 +266,7 @@ export default function PageEntrance({
 
       <div
         data-intro-active={introPhase === "entering" ? "true" : "false"}
+        data-intro-phase={introPhase}
         className={`fec-page-stage ${
           isIntroRevealing
             ? "is-intro-revealing"

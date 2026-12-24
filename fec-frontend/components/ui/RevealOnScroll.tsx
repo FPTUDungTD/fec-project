@@ -79,10 +79,12 @@ interface AnimatedCounterProps {
 
 export function AnimatedCounter({
   value,
-  duration = 1200,
+  duration = 1400,
 }: AnimatedCounterProps) {
   const ref = useRef<HTMLSpanElement | null>(null);
-  const [displayValue, setDisplayValue] = useState<string>(value);
+  const parsed = value.match(/^([^0-9]*)(\d+)(.*)$/);
+  const initialDisplay = parsed ? `${parsed[1]}0${parsed[3]}` : value;
+  const [displayValue, setDisplayValue] = useState<string>(initialDisplay);
   const hasAnimatedRef = useRef<boolean>(false);
 
   useEffect(() => {
@@ -92,17 +94,21 @@ export function AnimatedCounter({
     const match = value.match(/^([^0-9]*)(\d+)(.*)$/);
     if (!match) return;
 
+    hasAnimatedRef.current = false;
+    const [, prefix, numStr, suffix] = match;
+    const target = parseInt(numStr, 10);
+    let rafId = 0;
+
     const prefersReduced =
       typeof window !== "undefined" &&
       window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
     if (prefersReduced || typeof IntersectionObserver === "undefined") {
-      return;
+      rafId = window.requestAnimationFrame(() => setDisplayValue(value));
+      return () => {
+        if (rafId) window.cancelAnimationFrame(rafId);
+      };
     }
-
-    const [, prefix, numStr, suffix] = match;
-    const target = parseInt(numStr, 10);
-    let rafId = 0;
 
     const startCountUp = () => {
       if (hasAnimatedRef.current) return;
@@ -113,7 +119,7 @@ export function AnimatedCounter({
       const step = (now: number) => {
         const elapsed = now - startTime;
         const progress = Math.min(elapsed / duration, 1);
-        const eased = 1 - Math.pow(1 - progress, 3);
+        const eased = 1 - Math.pow(1 - progress, 4);
         const current = Math.round(eased * target);
         setDisplayValue(`${prefix}${current}${suffix}`);
 
@@ -136,7 +142,7 @@ export function AnimatedCounter({
           }
         }
       },
-      { threshold: 0.2 }
+      { threshold: 0.25 }
     );
 
     observer.observe(node);

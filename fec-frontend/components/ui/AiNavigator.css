@@ -1,40 +1,63 @@
 .ai-nav-root {
   position: fixed;
-  right: 22px;
-  bottom: 22px;
+  right: 28px;
+  bottom: 28px;
   z-index: 999;
   font-family: inherit;
+  transition: bottom 0.28s cubic-bezier(0.16, 1, 0.3, 1), right 0.25s ease;
+}
+
+.ai-nav-root.is-above-footer {
+  bottom: 48px;
 }
 
 .ai-nav-fab {
   display: inline-flex;
   align-items: center;
-  gap: 0.55rem;
-  padding: 0.78rem 1.15rem;
+  gap: 0.5rem;
+  padding: 0.56rem 1.05rem 0.56rem 0.6rem;
   border-radius: 9999px;
-  border: none;
+  border: 1.5px solid rgba(255, 255, 255, 0.32);
   background: linear-gradient(135deg, rgb(221, 43, 43), rgb(175, 22, 22));
   color: #ffffff;
   font-weight: 700;
-  font-size: 0.9rem;
+  font-size: 0.87rem;
   cursor: pointer;
-  box-shadow: 0 10px 28px rgba(221, 43, 43, 0.36), 0 2px 8px rgba(0, 0, 0, 0.14);
-  transition: transform 0.2s ease, box-shadow 0.2s ease;
+  box-shadow:
+    0 0 0 3px rgba(255, 255, 255, 0.88),
+    0 10px 26px rgba(221, 43, 43, 0.34),
+    0 2px 8px rgba(15, 23, 42, 0.12);
+  transition: transform 0.2s ease, box-shadow 0.25s ease;
+}
+
+.ai-nav-root.is-above-footer .ai-nav-fab {
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.22),
+    0 12px 30px rgba(0, 0, 0, 0.48);
 }
 
 .ai-nav-fab:hover {
   transform: translateY(-2px);
-  box-shadow: 0 14px 34px rgba(221, 43, 43, 0.44), 0 4px 12px rgba(0, 0, 0, 0.16);
+  box-shadow:
+    0 0 0 3px rgba(255, 255, 255, 0.95),
+    0 14px 32px rgba(221, 43, 43, 0.42),
+    0 4px 12px rgba(15, 23, 42, 0.16);
+}
+
+.ai-nav-root.is-above-footer .ai-nav-fab:hover {
+  box-shadow:
+    0 0 0 2px rgba(255, 255, 255, 0.35),
+    0 16px 34px rgba(0, 0, 0, 0.56);
 }
 
 .ai-nav-fab-icon {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 28px;
-  height: 28px;
+  width: 26px;
+  height: 26px;
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.2);
+  background: rgba(255, 255, 255, 0.22);
 }
 
 .ai-nav-fab-badge {
@@ -439,8 +462,12 @@
 
 @media (max-width: 520px) {
   .ai-nav-root {
-    right: 12px;
-    bottom: 12px;
+    right: 16px;
+    bottom: 18px;
+  }
+
+  .ai-nav-root.is-above-footer {
+    bottom: 30px;
   }
 
   .ai-nav-panel {
