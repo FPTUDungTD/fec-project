@@ -40,6 +40,7 @@ interface ChatItem {
   suggestions?: NavSuggestion[];
   navigatedTo?: string | null;
   provider?: "GEMINI" | "BUILTIN_FALLBACK";
+  fallbackReason?: "MISSING_KEY" | "API_ERROR";
 }
 
 function getRouteIcon(path: string) {
@@ -216,7 +217,7 @@ export default function AiNavigator() {
           role: user?.role || "GUEST",
           currentPath: pathname || "/",
           recruitmentOpen: recruitment.recruitmentOpen,
-          history: nextHistory.slice(-6).map((m) => ({
+          history: messages.slice(-6).map((m) => ({
             role: m.role,
             content: m.content,
           })),
@@ -251,6 +252,7 @@ export default function AiNavigator() {
         suggestions: Array.isArray(data.suggestions) ? data.suggestions : [],
         navigatedTo: shouldJump ? data.targetPath : null,
         provider,
+        fallbackReason: data.fallbackReason,
       };
 
       setMessages((prev) => [...prev, assistantMsg]);
@@ -413,9 +415,13 @@ export default function AiNavigator() {
                     <span>
                       {msg.provider === "GEMINI"
                         ? "Powered by Google Gemini"
-                        : vi
-                          ? "Chế độ điều hướng nhanh (chưa cấu hình GEMINI_API_KEY)"
-                          : "Smart Fallback (GEMINI_API_KEY not set)"}
+                        : msg.fallbackReason === "API_ERROR"
+                          ? vi
+                            ? "Chế độ điều hướng nhanh (Gemini tạm gián đoạn)"
+                            : "Smart Fallback (Gemini temporarily unavailable)"
+                          : vi
+                            ? "Chế độ điều hướng nhanh (chưa cấu hình GEMINI_API_KEY)"
+                            : "Smart Fallback (GEMINI_API_KEY not set)"}
                     </span>
                   </div>
                 )}

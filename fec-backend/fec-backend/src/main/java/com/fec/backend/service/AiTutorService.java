@@ -40,8 +40,17 @@ public class AiTutorService {
     @Value("${ai.gemini.api-key:}")
     private String geminiApiKey;
 
-    @Value("${ai.gemini.model:gemini-2.0-flash}")
+    @Value("${ai.gemini.model:gemini-3.5-flash-lite}")
     private String geminiModel;
+
+    private volatile List<String> cachedDiscoveredGeminiModels = List.of();
+    private volatile long cachedDiscoveredAtMs = 0L;
+    private static final long MODEL_DISCOVERY_CACHE_MS = 30L * 60L * 1000L;
+    private static final List<String> DEFAULT_GEMINI_FALLBACK_MODELS = List.of(
+            "gemini-3.5-flash-lite",
+            "gemini-3.8-flash",
+            "gemini-2.5-flash-lite"
+    );
 
     @Value("${ai.openai.api-key:}")
     private String openaiApiKey;
@@ -274,21 +283,130 @@ public class AiTutorService {
         return sb.toString();
     }
 
+    private List<String> buildGeminiCandidateModels() {
+        LinkedHashSet<String> models = new LinkedHashSet<>();
+        if (geminiModel != null && !geminiModel.isBlank()) {
+            models.add(geminiModel.trim());
+        }
+        models.addAll(DEFAULT_GEMINI_FALLBACK_MODELS);
+        return new ArrayList<>(models);
+    }
+
+    @SuppressWarnings("unchecked")
+    private List<String> discoverAvailableGeminiModels() {
+        long now = System.currentTimeMillis();
+        if (!cachedDiscoveredGeminiModels.isEmpty() && (now - cachedDiscoveredAtMs) < MODEL_DISCOVERY_CACHE_MS) {
+            return cachedDiscoveredGeminiModels;
+        }
+        if (geminiApiKey == null || geminiApiKey.isBlank()) {
+            return List.of();
+        }
+        try {
+            String url = "https://generativelanguage.googleapis.com/v1beta/models?key=" + geminiApiKey;
+            Map<String, Object> resp = LLM_REST_CLIENT.get()
+                    .uri(url)
+                    .retrieve()
+                    .body(Map.class);
+            if (resp == null || !(resp.get("models") instanceof List<?> rawModels)) {
+                return List.of();
+            }
+            List<String> flashCandidates = new ArrayList<>();
+            List<String> otherCandidates = new ArrayList<>();
+            for (Object item : rawModels) {
+                if (!(item instanceof Map<?, ?> m)) continue;
+                Object nameObj = m.get("name");
+                Object methodsObj = m.get("supportedGenerationMethods");
+                if (nameObj == null || !(methodsObj instanceof List<?> methods)) continue;
+                boolean supportsGenerate = methods.stream().anyMatch(x -> "generateContent".equals(String.valueOf(x)));
+                if (!supportsGenerate) continue;
+
+                String modelId = String.valueOf(nameObj).replaceFirst("^models/", "").trim();
+                String lower = modelId.toLowerCase(Locale.ROOT);
+                if (!lower.startsWith("gemini-")) continue;
+                if (lower.contains("embedding") || lower.contains("imagen") || lower.contains("veo")
+                        || lower.contains("tts") || lower.contains("audio") || lower.contains("robotics")
+                        || lower.contains("computer-use")) {
+                    continue;
+                }
+                if (lower.contains("flash")) {
+                    flashCandidates.add(modelId);
+                } else {
+                    otherCandidates.add(modelId);
+                }
+            }
+            flashCandidates.sort(Comparator.reverseOrder());
+            otherCandidates.sort(Comparator.reverseOrder());
+            List<String> merged = new ArrayList<>(flashCandidates);
+            merged.addAll(otherCandidates);
+            if (!merged.isEmpty()) {
+                cachedDiscoveredGeminiModels = List.copyOf(merged.subList(0, Math.min(merged.size(), 6)));
+                cachedDiscoveredAtMs = now;
+                log.info("Auto-discovered available Gemini models: {}", cachedDiscoveredGeminiModels);
+            }
+            return cachedDiscoveredGeminiModels;
+        } catch (Exception ex) {
+            log.warn("Gemini model auto-discovery failed: {}", ex.getMessage());
+            return List.of();
+        }
+    }
+
+    @SuppressWarnings("unchecked")
+    private String extractTextFromGeminiResponse(Map<String, Object> resp) {
+        if (resp == null || !(resp.get("candidates") instanceof List<?> candidates) || candidates.isEmpty()) {
+            return null;
+        }
+        Map<String, Object> first = (Map<String, Object>) candidates.get(0);
+        if (!(first.get("content") instanceof Map<?, ?> content)) {
+            return null;
+        }
+        if (!(content.get("parts") instanceof List<?> parts) || parts.isEmpty()) {
+            return null;
+        }
+        String fallbackText = null;
+        for (Object pObj : parts) {
+            if (!(pObj instanceof Map<?, ?> p)) continue;
+            Object textObj = p.get("text");
+            if (textObj == null) continue;
+            String text = String.valueOf(textObj);
+            if (text.isBlank()) continue;
+            boolean isThought = Boolean.TRUE.equals(p.get("thought"));
+            if (!isThought) {
+                return text;
+            }
+            if (fallbackText == null) {
+                fallbackText = text;
+            }
+        }
+        return fallbackText;
+    }
+
     @SuppressWarnings("unchecked")
     private String callGeminiJson(String systemPrompt, String userPrompt) {
-        List<String> modelsToTry = new ArrayList<>();
-        if (geminiModel != null && !geminiModel.isBlank()) {
-            modelsToTry.add(geminiModel.trim());
+        List<String> tried = new ArrayList<>();
+        List<String> primaryModels = buildGeminiCandidateModels();
+        String result = tryGeminiJsonModels(primaryModels, tried, systemPrompt, userPrompt);
+        if (result != null) {
+            return result;
         }
-        if (!modelsToTry.contains("gemini-2.5-flash")) {
-            modelsToTry.add("gemini-2.5-flash");
+        List<String> discovered = discoverAvailableGeminiModels().stream()
+                .filter(m -> !tried.contains(m))
+                .toList();
+        if (!discovered.isEmpty()) {
+            return tryGeminiJsonModels(discovered, tried, systemPrompt, userPrompt);
         }
-        if (!modelsToTry.contains("gemini-2.0-flash")) {
-            modelsToTry.add("gemini-2.0-flash");
-        }
+        return null;
+    }
 
+    @SuppressWarnings("unchecked")
+    private String tryGeminiJsonModels(
+            List<String> models,
+            List<String> tried,
+            String systemPrompt,
+            String userPrompt
+    ) {
         RestClient client = LLM_REST_CLIENT;
-        for (String model : modelsToTry) {
+        for (String model : models) {
+            tried.add(model);
             try {
                 String url = "https://generativelanguage.googleapis.com/v1beta/models/"
                         + model + ":generateContent?key=" + geminiApiKey;
@@ -310,13 +428,9 @@ public class AiTutorService {
                         .body(body)
                         .retrieve()
                         .body(Map.class);
-                if (resp != null && resp.get("candidates") instanceof List<?> candidates && !candidates.isEmpty()) {
-                    Map<String, Object> first = (Map<String, Object>) candidates.get(0);
-                    Map<String, Object> content = (Map<String, Object>) first.get("content");
-                    List<Map<String, Object>> parts = (List<Map<String, Object>>) content.get("parts");
-                    if (parts != null && !parts.isEmpty()) {
-                        return String.valueOf(parts.get(0).get("text"));
-                    }
+                String text = extractTextFromGeminiResponse(resp);
+                if (text != null && !text.isBlank()) {
+                    return text;
                 }
             } catch (Exception ex) {
                 log.warn("Gemini JSON call failed on model {}: {}", model, ex.getMessage());
@@ -447,6 +561,7 @@ public class AiTutorService {
         out.put("targetPath", target);
         out.put("suggestions", suggestions);
         out.put("provider", "BUILTIN_FALLBACK");
+        out.put("fallbackReason", (geminiApiKey != null && !geminiApiKey.isBlank()) ? "API_ERROR" : "MISSING_KEY");
         return out;
     }
 
@@ -749,35 +864,21 @@ public class AiTutorService {
 
     @SuppressWarnings("unchecked")
     private String callExternalLlmIfConfigured(String systemPrompt, String userPrompt) {
-        // 1. Try Gemini API if GEMINI_API_KEY is provided
+        // 1. Try Gemini API if GEMINI_API_KEY is provided (with automatic fallback & model discovery)
         if (geminiApiKey != null && !geminiApiKey.isBlank()) {
-            try {
-                RestClient client = LLM_REST_CLIENT;
-                String url = "https://generativelanguage.googleapis.com/v1beta/models/"
-                        + geminiModel + ":generateContent?key=" + geminiApiKey;
-                Map<String, Object> body = Map.of(
-                        "contents", List.of(
-                                Map.of("role", "user", "parts", List.of(
-                                        Map.of("text", systemPrompt + "\n\n---\n\n" + userPrompt)
-                                ))
-                        )
-                );
-                Map<String, Object> resp = client.post()
-                        .uri(url)
-                        .contentType(MediaType.APPLICATION_JSON)
-                        .body(body)
-                        .retrieve()
-                        .body(Map.class);
-                if (resp != null && resp.get("candidates") instanceof List<?> candidates && !candidates.isEmpty()) {
-                    Map<String, Object> first = (Map<String, Object>) candidates.get(0);
-                    Map<String, Object> content = (Map<String, Object>) first.get("content");
-                    List<Map<String, Object>> parts = (List<Map<String, Object>>) content.get("parts");
-                    if (parts != null && !parts.isEmpty()) {
-                        return String.valueOf(parts.get(0).get("text"));
-                    }
+            List<String> tried = new ArrayList<>();
+            String reply = tryGeminiTextModels(buildGeminiCandidateModels(), tried, systemPrompt, userPrompt);
+            if (reply != null) {
+                return reply;
+            }
+            List<String> discovered = discoverAvailableGeminiModels().stream()
+                    .filter(m -> !tried.contains(m))
+                    .toList();
+            if (!discovered.isEmpty()) {
+                reply = tryGeminiTextModels(discovered, tried, systemPrompt, userPrompt);
+                if (reply != null) {
+                    return reply;
                 }
-            } catch (Exception ex) {
-                log.warn("Gemini API call failed, falling back: {}", ex.getMessage());
             }
         }
 
@@ -806,6 +907,44 @@ public class AiTutorService {
                 }
             } catch (Exception ex) {
                 log.warn("OpenAI API call failed, falling back: {}", ex.getMessage());
+            }
+        }
+        return null;
+    }
+
+    @SuppressWarnings("unchecked")
+    private String tryGeminiTextModels(
+            List<String> models,
+            List<String> tried,
+            String systemPrompt,
+            String userPrompt
+    ) {
+        RestClient client = LLM_REST_CLIENT;
+        for (String model : models) {
+            tried.add(model);
+            try {
+                String url = "https://generativelanguage.googleapis.com/v1beta/models/"
+                        + model + ":generateContent?key=" + geminiApiKey;
+                Map<String, Object> body = Map.of(
+                        "systemInstruction", Map.of(
+                                "parts", List.of(Map.of("text", systemPrompt))
+                        ),
+                        "contents", List.of(
+                                Map.of("role", "user", "parts", List.of(Map.of("text", userPrompt)))
+                        )
+                );
+                Map<String, Object> resp = client.post()
+                        .uri(url)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .body(body)
+                        .retrieve()
+                        .body(Map.class);
+                String text = extractTextFromGeminiResponse(resp);
+                if (text != null && !text.isBlank()) {
+                    return text;
+                }
+            } catch (Exception ex) {
+                log.warn("Gemini API call failed on model {}: {}", model, ex.getMessage());
             }
         }
         return null;

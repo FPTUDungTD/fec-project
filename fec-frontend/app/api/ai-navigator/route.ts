@@ -22,6 +22,86 @@ interface NavigatorResponseBody {
   suggestions: NavRouteItem[];
   provider: "GEMINI" | "BUILTIN_FALLBACK";
   model?: string;
+  fallbackReason?: "MISSING_KEY" | "API_ERROR";
+}
+
+const DEFAULT_GEMINI_MODELS = [
+  "gemini-3.5-flash-lite",
+  "gemini-3.8-flash",
+  "gemini-2.5-flash-lite",
+];
+
+let cachedDiscoveredModels: string[] = [];
+let cachedDiscoveredAt = 0;
+const DISCOVERY_CACHE_MS = 30 * 60 * 1000;
+
+async function discoverAvailableGeminiModels(apiKey: string): Promise<string[]> {
+  const now = Date.now();
+  if (cachedDiscoveredModels.length > 0 && now - cachedDiscoveredAt < DISCOVERY_CACHE_MS) {
+    return cachedDiscoveredModels;
+  }
+  try {
+    const res = await fetch(
+      `https://generativelanguage.googleapis.com/v1beta/models?key=${encodeURIComponent(apiKey)}`,
+      { signal: AbortSignal.timeout(8000) }
+    );
+    if (!res.ok) return [];
+    const data = await res.json();
+    const rawModels: Array<{ name?: string; supportedGenerationMethods?: string[] }> = Array.isArray(
+      data?.models
+    )
+      ? data.models
+      : [];
+
+    const flashModels: string[] = [];
+    const otherModels: string[] = [];
+    for (const m of rawModels) {
+      if (!m?.name || !Array.isArray(m.supportedGenerationMethods)) continue;
+      if (!m.supportedGenerationMethods.includes("generateContent")) continue;
+      const id = m.name.replace(/^models\//, "").trim();
+      const lower = id.toLowerCase();
+      if (!lower.startsWith("gemini-")) continue;
+      if (
+        lower.includes("embedding") ||
+        lower.includes("imagen") ||
+        lower.includes("veo") ||
+        lower.includes("tts") ||
+        lower.includes("audio") ||
+        lower.includes("robotics") ||
+        lower.includes("computer-use")
+      ) {
+        continue;
+      }
+      if (lower.includes("flash")) {
+        flashModels.push(id);
+      } else {
+        otherModels.push(id);
+      }
+    }
+    flashModels.sort().reverse();
+    otherModels.sort().reverse();
+    const merged = [...flashModels, ...otherModels].slice(0, 6);
+    if (merged.length > 0) {
+      cachedDiscoveredModels = merged;
+      cachedDiscoveredAt = now;
+    }
+    return merged;
+  } catch {
+    return [];
+  }
+}
+
+function extractGeminiResponseText(data: unknown): string | undefined {
+  const candidates = (data as { candidates?: Array<{ content?: { parts?: Array<{ text?: string; thought?: boolean }> } }> })?.candidates;
+  const parts = candidates?.[0]?.content?.parts;
+  if (!Array.isArray(parts) || parts.length === 0) return undefined;
+  let fallback: string | undefined;
+  for (const part of parts) {
+    if (typeof part?.text !== "string" || !part.text.trim()) continue;
+    if (!part.thought) return part.text;
+    if (!fallback) fallback = part.text;
+  }
+  return fallback;
 }
 
 function buildAllowedRoutes(
@@ -196,105 +276,130 @@ async function callGeminiNavigator(
   routeLookup: Map<string, NavRouteItem>
 ): Promise<NavigatorResponseBody | null> {
   const configuredModel = process.env.GEMINI_MODEL?.trim();
-  const modelsToTry = Array.from(
-    new Set([configuredModel, "gemini-2.5-flash", "gemini-2.0-flash"].filter(Boolean) as string[])
+  const primaryModels = Array.from(
+    new Set([configuredModel, ...DEFAULT_GEMINI_MODELS].filter(Boolean) as string[])
   );
 
-  const recentTurns = (history || [])
+  const sanitizedHistory = (history || [])
     .slice(-6)
-    .filter((m) => m && typeof m.content === "string" && m.content.trim())
-    .map((m) => ({
-      role: m.role === "assistant" ? "model" : "user",
-      parts: [{ text: m.content.trim().slice(0, 500) }],
-    }));
+    .filter((m) => m && typeof m.content === "string" && m.content.trim());
+
+  // Avoid duplicate trailing user message if client already appended current message to history
+  const trimmedMsg = message.trim();
+  if (
+    sanitizedHistory.length > 0 &&
+    sanitizedHistory[sanitizedHistory.length - 1].role === "user" &&
+    sanitizedHistory[sanitizedHistory.length - 1].content.trim() === trimmedMsg
+  ) {
+    sanitizedHistory.pop();
+  }
+
+  const recentTurns = sanitizedHistory.map((m) => ({
+    role: m.role === "assistant" ? "model" : "user",
+    parts: [{ text: m.content.trim().slice(0, 500) }],
+  }));
 
   recentTurns.push({
     role: "user",
-    parts: [{ text: message }],
+    parts: [{ text: trimmedMsg }],
   });
 
-  for (const model of modelsToTry) {
-    try {
-      const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
-        model
-      )}:generateContent?key=${encodeURIComponent(apiKey)}`;
+  const tryModels = async (models: string[]): Promise<NavigatorResponseBody | null> => {
+    for (const model of models) {
+      try {
+        const endpoint = `https://generativelanguage.googleapis.com/v1beta/models/${encodeURIComponent(
+          model
+        )}:generateContent?key=${encodeURIComponent(apiKey)}`;
 
-      const res = await fetch(endpoint, {
-        method: "POST",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({
-          systemInstruction: {
-            parts: [{ text: systemPrompt }],
-          },
-          contents: recentTurns,
-          generationConfig: {
-            temperature: 0.2,
-            responseMimeType: "application/json",
-          },
-        }),
-        signal: AbortSignal.timeout(15000),
-      });
+        const res = await fetch(endpoint, {
+          method: "POST",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({
+            systemInstruction: {
+              parts: [{ text: systemPrompt }],
+            },
+            contents: recentTurns,
+            generationConfig: {
+              temperature: 0.2,
+              responseMimeType: "application/json",
+            },
+          }),
+          signal: AbortSignal.timeout(15000),
+        });
 
-      if (!res.ok) {
-        continue;
-      }
+        if (!res.ok) {
+          continue;
+        }
 
-      const data = await res.json();
-      const rawText: string | undefined = data?.candidates?.[0]?.content?.parts?.[0]?.text;
-      if (!rawText) continue;
+        const data = await res.json();
+        const rawText = extractGeminiResponseText(data);
+        if (!rawText) continue;
 
-      const parsed = JSON.parse(stripJsonCodeFences(rawText));
-      const reply = typeof parsed?.reply === "string" ? parsed.reply.trim() : "";
-      if (!reply) continue;
+        const parsed = JSON.parse(stripJsonCodeFences(rawText));
+        const reply = typeof parsed?.reply === "string" ? parsed.reply.trim() : "";
+        if (!reply) continue;
 
-      let targetPath =
-        typeof parsed?.targetPath === "string" ? parsed.targetPath.trim() : null;
-      let autoNavigate = Boolean(parsed?.autoNavigate);
+        let targetPath =
+          typeof parsed?.targetPath === "string" ? parsed.targetPath.trim() : null;
+        let autoNavigate = Boolean(parsed?.autoNavigate);
 
-      if (!targetPath || !routeLookup.has(targetPath)) {
-        targetPath = null;
-        autoNavigate = false;
-      }
+        if (!targetPath || !routeLookup.has(targetPath)) {
+          targetPath = null;
+          autoNavigate = false;
+        }
 
-      const seen = new Set<string>();
-      const validSuggestions: NavRouteItem[] = [];
-      if (Array.isArray(parsed?.suggestions)) {
-        for (const item of parsed.suggestions) {
-          const p = typeof item?.path === "string" ? item.path.trim() : "";
-          const meta = routeLookup.get(p);
-          if (meta && !seen.has(p)) {
-            seen.add(p);
-            validSuggestions.push({
-              path: p,
-              label:
-                typeof item?.label === "string" && item.label.trim()
-                  ? item.label.trim()
-                  : meta.label,
-              description:
-                typeof item?.description === "string" && item.description.trim()
-                  ? item.description.trim()
-                  : meta.description,
-            });
+        const seen = new Set<string>();
+        const validSuggestions: NavRouteItem[] = [];
+        if (Array.isArray(parsed?.suggestions)) {
+          for (const item of parsed.suggestions) {
+            const p = typeof item?.path === "string" ? item.path.trim() : "";
+            const meta = routeLookup.get(p);
+            if (meta && !seen.has(p)) {
+              seen.add(p);
+              validSuggestions.push({
+                path: p,
+                label:
+                  typeof item?.label === "string" && item.label.trim()
+                    ? item.label.trim()
+                    : meta.label,
+                description:
+                  typeof item?.description === "string" && item.description.trim()
+                    ? item.description.trim()
+                    : meta.description,
+              });
+            }
           }
         }
-      }
 
-      if (targetPath && !seen.has(targetPath)) {
-        const meta = routeLookup.get(targetPath)!;
-        validSuggestions.unshift(meta);
-      }
+        if (targetPath && !seen.has(targetPath)) {
+          const meta = routeLookup.get(targetPath)!;
+          validSuggestions.unshift(meta);
+        }
 
-      return {
-        reply,
-        autoNavigate,
-        targetPath,
-        suggestions: validSuggestions.slice(0, 4),
-        provider: "GEMINI",
-        model,
-      };
-    } catch {
-      // Try next model
+        return {
+          reply,
+          autoNavigate,
+          targetPath,
+          suggestions: validSuggestions.slice(0, 4),
+          provider: "GEMINI",
+          model,
+        };
+      } catch {
+        // Try next model
+      }
     }
+    return null;
+  };
+
+  const primaryResult = await tryModels(primaryModels);
+  if (primaryResult) {
+    return primaryResult;
+  }
+
+  const triedSet = new Set(primaryModels);
+  const discovered = (await discoverAvailableGeminiModels(apiKey)).filter((m) => !triedSet.has(m));
+  if (discovered.length > 0) {
+    return tryModels(discovered);
   }
 
   return null;
@@ -551,7 +656,9 @@ export async function POST(req: NextRequest) {
 
     // 1. Primary: Call Gemini API directly from Next.js server if GEMINI_API_KEY is set
     const geminiApiKey = process.env.GEMINI_API_KEY?.trim();
+    let attemptedGemini = false;
     if (geminiApiKey) {
+      attemptedGemini = true;
       const systemPrompt = buildSystemPrompt(
         lang,
         role,
@@ -594,12 +701,20 @@ export async function POST(req: NextRequest) {
           currentPath,
           recruitmentOpen,
         }),
-        signal: AbortSignal.timeout(8000),
+        signal: AbortSignal.timeout(15000),
       });
       if (backendRes.ok) {
         const data = await backendRes.json();
         if (data && typeof data.reply === "string") {
-          return NextResponse.json(data);
+          return NextResponse.json({
+            ...data,
+            fallbackReason:
+              data.provider === "GEMINI"
+                ? undefined
+                : attemptedGemini
+                  ? "API_ERROR"
+                  : data.fallbackReason || "MISSING_KEY",
+          });
         }
       }
     } catch {
@@ -616,7 +731,10 @@ export async function POST(req: NextRequest) {
       recruitmentOpen,
       routeLookup
     );
-    return NextResponse.json(fallback);
+    return NextResponse.json({
+      ...fallback,
+      fallbackReason: attemptedGemini ? "API_ERROR" : "MISSING_KEY",
+    });
   } catch {
     return NextResponse.json(
       { error: "Không thể xử lý yêu cầu điều hướng AI." },
