@@ -595,5 +595,135 @@ class FecBackendApplicationTests {
                         .content(objectMapper.writeValueAsString(Map.of("state", true))))
                 .andExpect(status().isOk())
                 .andExpect(jsonPath("$.state").value(true));
+
+        // 17. Club Activities CRUD (public GET returns seeded defaults, Admin POST/PUT/DELETE, Guest forbidden)
+        MvcResult publicActsRes = mockMvc.perform(get("/api/activities"))
+                .andExpect(status().isOk())
+                .andReturn();
+        JsonNode seededActs = objectMapper.readTree(publicActsRes.getResponse().getContentAsString());
+        assertThat(seededActs.size()).isEqualTo(6);
+
+        mockMvc.perform(post("/api/admin/activities")
+                        .header("Authorization", "Bearer " + guestToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "title", "Unauthorized Activity",
+                                "schedule", "Every Monday",
+                                "location", "Beta Hall"
+                        ))))
+                .andExpect(status().isForbidden());
+
+        MvcResult createdActRes = mockMvc.perform(post("/api/admin/activities")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "title", "FEC Pronunciation Lab",
+                                "category", "academic",
+                                "icon", "workshop",
+                                "tagline", "Master natural intonation",
+                                "schedule", "Every Tuesday 19:00 - 20:30",
+                                "location", "Alpha 305",
+                                "description", "Shadowing & IPA clinic",
+                                "highlights", List.of("IPA practice", "1-on-1 feedback"),
+                                "displayOrder", 7,
+                                "active", true
+                        ))))
+                .andExpect(status().isCreated())
+                .andExpect(jsonPath("$.title").value("FEC Pronunciation Lab"))
+                .andExpect(jsonPath("$.highlights.length()").value(2))
+                .andReturn();
+        long createdActId = objectMapper.readTree(createdActRes.getResponse().getContentAsString()).get("id").asLong();
+
+        mockMvc.perform(get("/api/activities"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(7));
+
+        // Update activity and hide from public view
+        mockMvc.perform(put("/api/admin/activities/" + createdActId)
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "title", "FEC Pronunciation Clinic Updated",
+                                "schedule", "Every Thursday 19:00",
+                                "location", "Beta 202",
+                                "active", false
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("FEC Pronunciation Clinic Updated"))
+                .andExpect(jsonPath("$.active").value(false));
+
+        mockMvc.perform(get("/api/activities"))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(6));
+
+        mockMvc.perform(get("/api/admin/activities")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.length()").value(7));
+
+        mockMvc.perform(delete("/api/admin/activities/" + createdActId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
+
+        // 18. Admin Edit Event (valid update + reject maxCapacity < registeredCount)
+        mockMvc.perform(put("/api/admin/events/" + limitedEvent.getId())
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "title", "Updated VIP Speaking Clinic",
+                                "category", "Workshop",
+                                "description", "Updated description",
+                                "speaker", "Mentor Minh",
+                                "eventDate", "2026-12-30",
+                                "timeRange", "15:00 - 17:00",
+                                "location", "Alpha 205",
+                                "maxCapacity", 10,
+                                "status", "CLOSED"
+                        ))))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Updated VIP Speaking Clinic"))
+                .andExpect(jsonPath("$.status").value("CLOSED"))
+                .andExpect(jsonPath("$.maxCapacity").value(10));
+
+        // 19. Admin Edit Material with file replacement via multipart PUT
+        MvcResult editMatCreated = mockMvc.perform(post("/api/admin/materials")
+                        .header("Authorization", "Bearer " + adminToken)
+                        .contentType(MediaType.APPLICATION_JSON)
+                        .content(objectMapper.writeValueAsString(Map.of(
+                                "title", "Editable Material",
+                                "category", "vocab",
+                                "department", "ACADEMIC",
+                                "format", "PDF",
+                                "level", "Cơ bản"
+                        ))))
+                .andExpect(status().isCreated())
+                .andReturn();
+        long editMatId = objectMapper.readTree(editMatCreated.getResponse().getContentAsString()).get("id").asLong();
+
+        MockMultipartFile replacementPdf = new MockMultipartFile(
+                "file",
+                "updated-vocab.pdf",
+                "application/pdf",
+                "%PDF-1.5 replaced material".getBytes()
+        );
+        mockMvc.perform(multipart("/api/admin/materials/" + editMatId + "/upload")
+                        .file(replacementPdf)
+                        .with(req -> {
+                            req.setMethod("PUT");
+                            return req;
+                        })
+                        .param("title", "Editable Material V2")
+                        .param("category", "vocab")
+                        .param("department", "ACADEMIC")
+                        .param("level", "Nâng cao")
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk())
+                .andExpect(jsonPath("$.title").value("Editable Material V2"))
+                .andExpect(jsonPath("$.hasFile").value(true))
+                .andExpect(jsonPath("$.fileName").value("updated-vocab.pdf"));
+
+        mockMvc.perform(delete("/api/admin/materials/" + editMatId)
+                        .header("Authorization", "Bearer " + adminToken))
+                .andExpect(status().isOk());
     }
 }

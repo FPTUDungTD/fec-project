@@ -34,6 +34,7 @@ public class RecruitmentController {
     private final UserRepository userRepository;
     private final ClubApplicationRepository applicationRepository;
     private final EventRepository eventRepository;
+    private final ClubActivityRepository activityRepository;
     private final LearningMaterialRepository materialRepository;
     private final QuizRepository quizRepository;
     private final CertificateRepository certificateRepository;
@@ -125,6 +126,7 @@ public class RecruitmentController {
         stats.put("pendingApplications", applicationRepository.countByStatus("PENDING"));
         stats.put("totalApplications", applicationRepository.count());
         stats.put("totalEvents", eventRepository.count());
+        stats.put("totalActivities", activityRepository.count());
         stats.put("totalMaterials", materialRepository.count());
         stats.put("totalQuizzes", quizRepository.count());
         stats.put("totalCertificates", certificateRepository.count());

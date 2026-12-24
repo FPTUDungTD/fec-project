@@ -20,7 +20,9 @@ import {
   CheckCircle2,
   XCircle,
   Plus,
+  Pencil,
   Trash2,
+  Compass,
   Award,
   Mail,
   ExternalLink,
@@ -40,10 +42,26 @@ interface AdminOverview {
   pendingApplications: number;
   totalApplications: number;
   totalEvents: number;
+  totalActivities?: number;
   totalMaterials: number;
   totalQuizzes: number;
   totalCertificates: number;
   recruitmentOpen: boolean;
+}
+
+interface ActivityAdminItem {
+  id: number;
+  slug?: string | null;
+  category: string;
+  icon: string;
+  title: string;
+  tagline: string;
+  schedule: string;
+  location: string;
+  description: string;
+  highlights: string[];
+  displayOrder: number;
+  active: boolean;
 }
 
 interface ApplicationItem {
@@ -90,11 +108,18 @@ interface CertItem {
 interface MaterialItem {
   id: number;
   title: string;
+  description?: string;
   category: string;
   department: string;
   format: string;
   level: string;
+  size?: string;
+  fileName?: string | null;
+  hasFile?: boolean;
+  contentMarkdown?: string;
+  tags?: string[];
   topicKey?: string;
+  memberOnly?: boolean;
   downloads: number;
 }
 
@@ -106,7 +131,46 @@ interface ManualMailDraft {
   kind: "APPROVED" | "REJECTED";
 }
 
-type AdminTab = "recruitment" | "users" | "events" | "checkin" | "materials";
+type AdminTab = "recruitment" | "users" | "activities" | "events" | "checkin" | "materials";
+
+const EMPTY_ACTIVITY_FORM = {
+  title: "",
+  category: "regular",
+  icon: "esc",
+  tagline: "",
+  schedule: "",
+  location: "Beta Building, FPTU Hòa Lạc",
+  description: "",
+  highlightsText: "",
+  displayOrder: 0,
+  active: true,
+};
+
+const EMPTY_EVENT_FORM = {
+  title: "",
+  category: "Workshop",
+  description: "",
+  speaker: "",
+  eventDate: "2026-12-20",
+  timeRange: "14:00 - 17:00",
+  location: "Hội trường Beta, FPTU Hòa Lạc",
+  maxCapacity: 100,
+  status: "UPCOMING",
+};
+
+const EMPTY_MATERIAL_FORM = {
+  title: "",
+  description: "",
+  category: "grammar",
+  department: "ACADEMIC",
+  format: "PDF",
+  level: "Trung cấp",
+  fileSize: "2.0 MB",
+  topicKey: "tenses",
+  tags: "Grammar, FEC",
+  contentMarkdown: "",
+  memberOnly: false,
+};
 
 export default function AdminConsole() {
   const { user, isLoading, recruitment, refreshRecruitment } = useAuth();
@@ -117,6 +181,7 @@ export default function AdminConsole() {
   const [overview, setOverview] = useState<AdminOverview | null>(null);
   const [applications, setApplications] = useState<ApplicationItem[]>([]);
   const [users, setUsers] = useState<AuthUser[]>([]);
+  const [activities, setActivities] = useState<ActivityAdminItem[]>([]);
   const [events, setEvents] = useState<EventAdminItem[]>([]);
   const [materials, setMaterials] = useState<MaterialItem[]>([]);
   const [manualMailDraft, setManualMailDraft] = useState<ManualMailDraft | null>(null);
@@ -127,19 +192,17 @@ export default function AdminConsole() {
   const [recTitle, setRecTitle] = useState(recruitment.recruitmentTitle);
   const [recDeadline, setRecDeadline] = useState(recruitment.recruitmentDeadline);
 
-  // Event creation form
+  // Activity create/edit form
+  const [showActivityForm, setShowActivityForm] = useState(false);
+  const [editingActivityId, setEditingActivityId] = useState<number | null>(null);
+  const [savingActivity, setSavingActivity] = useState(false);
+  const [activityForm, setActivityForm] = useState(EMPTY_ACTIVITY_FORM);
+
+  // Event create/edit form
   const [showEventForm, setShowEventForm] = useState(false);
-  const [newEvent, setNewEvent] = useState({
-    title: "",
-    category: "Workshop",
-    description: "",
-    speaker: "",
-    eventDate: "2026-12-20",
-    timeRange: "14:00 - 17:00",
-    location: "Hội trường Beta, FPTU Hòa Lạc",
-    maxCapacity: 100,
-    status: "UPCOMING",
-  });
+  const [editingEventId, setEditingEventId] = useState<number | null>(null);
+  const [savingEvent, setSavingEvent] = useState(false);
+  const [newEvent, setNewEvent] = useState(EMPTY_EVENT_FORM);
 
   // Certificates viewer per event
   const [selectedEventCerts, setSelectedEventCerts] = useState<{
@@ -148,23 +211,14 @@ export default function AdminConsole() {
     certs: CertItem[];
   } | null>(null);
 
-  // Material creation form
+  // Material create/edit form
   const [showMatForm, setShowMatForm] = useState(false);
+  const [editingMatId, setEditingMatId] = useState<number | null>(null);
+  const [editingMatFileName, setEditingMatFileName] = useState<string | null>(null);
   const [matFile, setMatFile] = useState<File | null>(null);
   const [uploadingMat, setUploadingMat] = useState(false);
   const [matFormError, setMatFormError] = useState("");
-  const [newMat, setNewMat] = useState({
-    title: "",
-    description: "",
-    category: "grammar",
-    department: "ACADEMIC",
-    format: "PDF",
-    level: "Trung cấp",
-    fileSize: "2.0 MB",
-    topicKey: "tenses",
-    tags: "Grammar, FEC",
-    contentMarkdown: "",
-  });
+  const [newMat, setNewMat] = useState(EMPTY_MATERIAL_FORM);
 
   const isAdmin = user?.role === "ADMIN";
   const isStaff = user && (user.role === "ADMIN" || user.role === "ORGANIZER");
@@ -178,14 +232,16 @@ export default function AdminConsole() {
       setMaterials(mats);
 
       if (isAdmin) {
-        const [ov, apps, usrs] = await Promise.all([
+        const [ov, apps, usrs, acts] = await Promise.all([
           apiFetch<AdminOverview>("/admin/overview"),
           apiFetch<ApplicationItem[]>("/admin/applications"),
           apiFetch<AuthUser[]>("/admin/users"),
+          apiFetch<ActivityAdminItem[]>("/admin/activities"),
         ]);
         setOverview(ov);
         setApplications(apps);
         setUsers(usrs);
+        setActivities(acts);
       }
     } catch {
       // ignore
@@ -399,42 +455,188 @@ export default function AdminConsole() {
     }
   };
 
-  const handleCreateEvent = async (e: React.FormEvent) => {
+  const openCreateActivityForm = () => {
+    setEditingActivityId(null);
+    setActivityForm({
+      ...EMPTY_ACTIVITY_FORM,
+      displayOrder: activities.length + 1,
+    });
+    setShowActivityForm(true);
+  };
+
+  const openEditActivityForm = (act: ActivityAdminItem) => {
+    setEditingActivityId(act.id);
+    setActivityForm({
+      title: act.title || "",
+      category: act.category || "regular",
+      icon: act.icon || "esc",
+      tagline: act.tagline || "",
+      schedule: act.schedule || "",
+      location: act.location || "",
+      description: act.description || "",
+      highlightsText: (act.highlights || []).join("\n"),
+      displayOrder: act.displayOrder ?? 1,
+      active: act.active !== false,
+    });
+    setShowActivityForm(true);
+  };
+
+  const closeActivityForm = () => {
+    setShowActivityForm(false);
+    setEditingActivityId(null);
+    setActivityForm(EMPTY_ACTIVITY_FORM);
+  };
+
+  const handleSaveActivity = async (e: React.FormEvent) => {
     e.preventDefault();
     setBanner(null);
+    setSavingActivity(true);
     try {
-      await apiFetch("/admin/events", {
-        method: "POST",
-        body: JSON.stringify({
-          ...newEvent,
-          title: newEvent.title.trim(),
-          location: newEvent.location.trim(),
-          timeRange: newEvent.timeRange.trim() || "08:00 - 17:00",
-          maxCapacity: newEvent.maxCapacity > 0 ? newEvent.maxCapacity : 100,
-        }),
+      const payload = {
+        title: activityForm.title.trim(),
+        category: activityForm.category,
+        icon: activityForm.icon,
+        tagline: activityForm.tagline.trim(),
+        schedule: activityForm.schedule.trim(),
+        location: activityForm.location.trim(),
+        description: activityForm.description.trim(),
+        highlights: activityForm.highlightsText
+          .split("\n")
+          .map((line) => line.trim())
+          .filter(Boolean),
+        displayOrder: Number(activityForm.displayOrder) || 0,
+        active: activityForm.active,
+      };
+      if (editingActivityId !== null) {
+        await apiFetch(`/admin/activities/${editingActivityId}`, {
+          method: "PUT",
+          body: JSON.stringify(payload),
+        });
+        setBanner({
+          type: "success",
+          text: vi ? "Đã cập nhật hoạt động thành công!" : "Activity updated successfully!",
+        });
+      } else {
+        await apiFetch("/admin/activities", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        setBanner({
+          type: "success",
+          text: vi ? "Đã thêm hoạt động mới thành công!" : "Activity created successfully!",
+        });
+      }
+      closeActivityForm();
+      await loadAll();
+    } catch (err) {
+      setBanner({
+        type: "error",
+        text: err instanceof Error ? err.message : vi ? "Lỗi lưu hoạt động." : "Failed to save activity.",
       });
-      setShowEventForm(false);
-      setNewEvent({
-        title: "",
-        category: "Workshop",
-        description: "",
-        speaker: "",
-        eventDate: "2026-12-20",
-        timeRange: "14:00 - 17:00",
-        location: "Hội trường Beta, FPTU Hòa Lạc",
-        maxCapacity: 100,
-        status: "UPCOMING",
-      });
+    } finally {
+      setSavingActivity(false);
+    }
+  };
+
+  const handleDeleteActivity = async (act: ActivityAdminItem) => {
+    if (
+      !confirm(
+        vi
+          ? `Xác nhận xóa hoạt động "${act.title}"?`
+          : `Are you sure you want to delete activity "${act.title}"?`
+      )
+    ) {
+      return;
+    }
+    setBanner(null);
+    try {
+      await apiFetch(`/admin/activities/${act.id}`, { method: "DELETE" });
+      if (editingActivityId === act.id) {
+        closeActivityForm();
+      }
       setBanner({
         type: "success",
-        text: vi ? "Đã tạo sự kiện mới thành công!" : "Event created successfully!",
+        text: vi ? `Đã xóa hoạt động "${act.title}".` : `Deleted activity "${act.title}".`,
       });
       await loadAll();
     } catch (err) {
       setBanner({
         type: "error",
-        text: err instanceof Error ? err.message : vi ? "Lỗi tạo sự kiện." : "Failed to create event.",
+        text: err instanceof Error ? err.message : vi ? "Lỗi xóa hoạt động." : "Failed to delete activity.",
       });
+    }
+  };
+
+  const openCreateEventForm = () => {
+    setEditingEventId(null);
+    setNewEvent(EMPTY_EVENT_FORM);
+    setShowEventForm(true);
+  };
+
+  const openEditEventForm = (evt: EventAdminItem) => {
+    setEditingEventId(evt.id);
+    setNewEvent({
+      title: evt.title || "",
+      category: evt.category || "Workshop",
+      description: evt.description || "",
+      speaker: evt.speaker || "",
+      eventDate: evt.eventDate || "2026-12-20",
+      timeRange: evt.timeRange || "14:00 - 17:00",
+      location: evt.location || "",
+      maxCapacity: evt.maxCapacity || 100,
+      status: evt.status || "UPCOMING",
+    });
+    setShowEventForm(true);
+  };
+
+  const closeEventForm = () => {
+    setShowEventForm(false);
+    setEditingEventId(null);
+    setNewEvent(EMPTY_EVENT_FORM);
+  };
+
+  const handleSaveEvent = async (e: React.FormEvent) => {
+    e.preventDefault();
+    setBanner(null);
+    setSavingEvent(true);
+    try {
+      const payload = {
+        ...newEvent,
+        title: newEvent.title.trim(),
+        location: newEvent.location.trim(),
+        speaker: newEvent.speaker.trim(),
+        description: newEvent.description.trim(),
+        timeRange: newEvent.timeRange.trim() || "08:00 - 17:00",
+        maxCapacity: newEvent.maxCapacity > 0 ? newEvent.maxCapacity : 100,
+      };
+      if (editingEventId !== null) {
+        await apiFetch(`/admin/events/${editingEventId}`, {
+          method: "PUT",
+          body: JSON.stringify(payload),
+        });
+        setBanner({
+          type: "success",
+          text: vi ? "Đã cập nhật sự kiện thành công!" : "Event updated successfully!",
+        });
+      } else {
+        await apiFetch("/admin/events", {
+          method: "POST",
+          body: JSON.stringify(payload),
+        });
+        setBanner({
+          type: "success",
+          text: vi ? "Đã tạo sự kiện mới thành công!" : "Event created successfully!",
+        });
+      }
+      closeEventForm();
+      await loadAll();
+    } catch (err) {
+      setBanner({
+        type: "error",
+        text: err instanceof Error ? err.message : vi ? "Lỗi lưu sự kiện." : "Failed to save event.",
+      });
+    } finally {
+      setSavingEvent(false);
     }
   };
 
@@ -442,6 +644,9 @@ export default function AdminConsole() {
     if (!confirm(vi ? "Xác nhận xóa sự kiện này?" : "Are you sure you want to delete this event?")) return;
     try {
       await apiFetch(`/admin/events/${id}`, { method: "DELETE" });
+      if (editingEventId === id) {
+        closeEventForm();
+      }
       await loadAll();
     } catch (err) {
       setBanner({
@@ -496,7 +701,46 @@ export default function AdminConsole() {
     }
   };
 
-  const handleCreateMaterial = async (e: React.FormEvent) => {
+  const openCreateMatForm = () => {
+    setEditingMatId(null);
+    setEditingMatFileName(null);
+    setMatFile(null);
+    setMatFormError("");
+    setNewMat(EMPTY_MATERIAL_FORM);
+    setShowMatForm(true);
+  };
+
+  const openEditMatForm = (m: MaterialItem) => {
+    setEditingMatId(m.id);
+    setEditingMatFileName(m.fileName || null);
+    setMatFile(null);
+    setMatFormError("");
+    setNewMat({
+      title: m.title || "",
+      description: m.description || "",
+      category: m.category || "grammar",
+      department: m.department || "ALL",
+      format: m.format || "PDF",
+      level: m.level || "Trung cấp",
+      fileSize: m.size || "2.0 MB",
+      topicKey: m.topicKey || "",
+      tags: Array.isArray(m.tags) ? m.tags.join(", ") : "",
+      contentMarkdown: m.contentMarkdown || "",
+      memberOnly: Boolean(m.memberOnly),
+    });
+    setShowMatForm(true);
+  };
+
+  const closeMatForm = () => {
+    setShowMatForm(false);
+    setEditingMatId(null);
+    setEditingMatFileName(null);
+    setMatFile(null);
+    setMatFormError("");
+    setNewMat(EMPTY_MATERIAL_FORM);
+  };
+
+  const handleSaveMaterial = async (e: React.FormEvent) => {
     e.preventDefault();
     setMatFormError("");
     setBanner(null);
@@ -512,7 +756,42 @@ export default function AdminConsole() {
 
     setUploadingMat(true);
     try {
-      if (matFile) {
+      if (editingMatId !== null) {
+        if (matFile) {
+          const fd = new FormData();
+          fd.append("title", newMat.title.trim());
+          fd.append("description", newMat.description.trim());
+          fd.append("category", newMat.category);
+          fd.append("department", newMat.department);
+          fd.append("format", newMat.format);
+          fd.append("level", newMat.level.trim() || (vi ? "Mọi trình độ" : "All levels"));
+          fd.append("topicKey", newMat.topicKey.trim());
+          fd.append("tags", newMat.tags.trim());
+          fd.append("contentMarkdown", newMat.contentMarkdown);
+          fd.append("memberOnly", String(newMat.memberOnly));
+          fd.append("file", matFile);
+          await apiFetch(`/admin/materials/${editingMatId}/upload`, {
+            method: "PUT",
+            body: fd,
+          });
+        } else {
+          await apiFetch(`/admin/materials/${editingMatId}`, {
+            method: "PUT",
+            body: JSON.stringify({
+              ...newMat,
+              title: newMat.title.trim(),
+              description: newMat.description.trim(),
+              level: newMat.level.trim() || (vi ? "Mọi trình độ" : "All levels"),
+              topicKey: newMat.topicKey.trim(),
+              tags: newMat.tags.trim(),
+            }),
+          });
+        }
+        setBanner({
+          type: "success",
+          text: vi ? "Đã cập nhật tài liệu thành công!" : "Material updated successfully!",
+        });
+      } else if (matFile) {
         const fd = new FormData();
         fd.append("title", newMat.title.trim());
         fd.append("description", newMat.description.trim());
@@ -523,39 +802,38 @@ export default function AdminConsole() {
         fd.append("topicKey", newMat.topicKey.trim());
         fd.append("tags", newMat.tags.trim());
         fd.append("contentMarkdown", newMat.contentMarkdown);
+        fd.append("memberOnly", String(newMat.memberOnly));
         fd.append("file", matFile);
         await apiFetch("/admin/materials/upload", {
           method: "POST",
           body: fd,
         });
+        setBanner({
+          type: "success",
+          text: vi ? "Đã thêm tài liệu mới vào kho học liệu." : "New material uploaded.",
+        });
       } else {
         await apiFetch("/admin/materials", {
           method: "POST",
-          body: JSON.stringify(newMat),
+          body: JSON.stringify({
+            ...newMat,
+            title: newMat.title.trim(),
+            description: newMat.description.trim(),
+            level: newMat.level.trim() || (vi ? "Mọi trình độ" : "All levels"),
+            topicKey: newMat.topicKey.trim(),
+            tags: newMat.tags.trim(),
+          }),
+        });
+        setBanner({
+          type: "success",
+          text: vi ? "Đã thêm tài liệu mới vào kho học liệu." : "New material uploaded.",
         });
       }
-      setShowMatForm(false);
-      setMatFile(null);
-      setNewMat({
-        title: "",
-        description: "",
-        category: "grammar",
-        department: "ACADEMIC",
-        format: "PDF",
-        level: "Trung cấp",
-        fileSize: "2.0 MB",
-        topicKey: "tenses",
-        tags: "Grammar, FEC",
-        contentMarkdown: "",
-      });
-      setBanner({
-        type: "success",
-        text: vi ? "Đã thêm tài liệu mới vào kho học liệu." : "New material uploaded.",
-      });
+      closeMatForm();
       await loadAll();
     } catch (err) {
       const msg =
-        err instanceof Error ? err.message : vi ? "Lỗi thêm tài liệu." : "Could not upload material.";
+        err instanceof Error ? err.message : vi ? "Lỗi lưu tài liệu." : "Could not save material.";
       setMatFormError(msg);
       setBanner({ type: "error", text: msg });
     } finally {
@@ -568,6 +846,9 @@ export default function AdminConsole() {
     setBanner(null);
     try {
       await apiFetch(`/admin/materials/${id}`, { method: "DELETE" });
+      if (editingMatId === id) {
+        closeMatForm();
+      }
       setBanner({
         type: "success",
         text: vi
@@ -689,6 +970,15 @@ export default function AdminConsole() {
               onClick={() => setTab("users")}
             >
               <Users size={16} /> {vi ? "Thành viên" : "Users"} ({users.length})
+            </button>
+          )}
+          {isAdmin && (
+            <button
+              type="button"
+              className={`fec-tab-btn ${tab === "activities" ? "active" : ""}`}
+              onClick={() => setTab("activities")}
+            >
+              <Compass size={16} /> {vi ? "Hoạt động" : "Activities"} ({activities.length})
             </button>
           )}
           <button
@@ -1078,6 +1368,269 @@ export default function AdminConsole() {
           </div>
         )}
 
+        {/* TAB 2.5: CLUB ACTIVITIES CRUD */}
+        {tab === "activities" && isAdmin && (
+          <div className="fec-card">
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap", gap: "0.5rem" }}>
+              <div>
+                <h3 style={{ fontSize: "1.1rem", fontWeight: 800 }}>
+                  {vi ? "Quản Lý Hoạt Động Câu Lạc Bộ (/activity)" : "Club Activities Management (/activity)"}
+                </h3>
+                <p style={{ fontSize: "0.84rem", color: "#6b7280", marginTop: "0.2rem" }}>
+                  {vi
+                    ? "Thêm, chỉnh sửa, ẩn/hiện hoặc xóa các mảng hoạt động hiển thị trên trang Hoạt động."
+                    : "Create, edit, show/hide, or delete club activities displayed on the Activities page."}
+                </p>
+              </div>
+              <button
+                type="button"
+                className="fec-btn-primary"
+                onClick={() => (showActivityForm && editingActivityId === null ? closeActivityForm() : openCreateActivityForm())}
+              >
+                <Plus size={16} /> {vi ? "Thêm Hoạt Động Mới" : "Add Activity"}
+              </button>
+            </div>
+
+            {showActivityForm && (
+              <form
+                onSubmit={handleSaveActivity}
+                style={{
+                  background: "#fafafa",
+                  border: "1px solid #e5e7eb",
+                  borderRadius: "0.85rem",
+                  padding: "1.25rem",
+                  marginBottom: "1.25rem",
+                  display: "grid",
+                  gap: "0.85rem",
+                }}
+              >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
+                  <div style={{ fontWeight: 800, fontSize: "0.95rem", color: "#111827" }}>
+                    {editingActivityId !== null
+                      ? vi
+                        ? `Đang chỉnh sửa hoạt động #${editingActivityId}`
+                        : `Editing activity #${editingActivityId}`
+                      : vi
+                        ? "Thêm hoạt động mới"
+                        : "Create new activity"}
+                  </div>
+                  <button
+                    type="button"
+                    className="fec-btn-secondary"
+                    style={{ padding: "0.3rem 0.6rem", fontSize: "0.78rem" }}
+                    onClick={closeActivityForm}
+                  >
+                    <X size={14} /> {vi ? "Hủy" : "Cancel"}
+                  </button>
+                </div>
+
+                <div className="fec-grid-2">
+                  <input
+                    className="fec-input"
+                    required
+                    placeholder={vi ? "Tên hoạt động *" : "Activity title *"}
+                    value={activityForm.title}
+                    onChange={(e) => setActivityForm({ ...activityForm, title: e.target.value })}
+                  />
+                  <input
+                    className="fec-input"
+                    placeholder={vi ? "Khẩu hiệu / mô tả ngắn (Tagline)" : "Short tagline"}
+                    value={activityForm.tagline}
+                    onChange={(e) => setActivityForm({ ...activityForm, tagline: e.target.value })}
+                  />
+                </div>
+
+                <div className="fec-grid-3">
+                  <select
+                    className="fec-select"
+                    value={activityForm.category}
+                    onChange={(e) => setActivityForm({ ...activityForm, category: e.target.value })}
+                  >
+                    <option value="regular">{vi ? "Thường niên (regular)" : "Regular"}</option>
+                    <option value="academic">{vi ? "Học thuật / Workshop (academic)" : "Academic"}</option>
+                    <option value="social">{vi ? "Giao lưu / Gắn kết (social)" : "Social"}</option>
+                    <option value="contest">{vi ? "Cuộc thi (contest)" : "Contest"}</option>
+                  </select>
+                  <select
+                    className="fec-select"
+                    value={activityForm.icon}
+                    onChange={(e) => setActivityForm({ ...activityForm, icon: e.target.value })}
+                  >
+                    <option value="esc">{vi ? "Icon: Giao tiếp (ESC)" : "Icon: Speaking (ESC)"}</option>
+                    <option value="workshop">{vi ? "Icon: Workshop / Học thuật" : "Icon: Workshop"}</option>
+                    <option value="debate">{vi ? "Icon: Tranh biện (Debate)" : "Icon: Debate"}</option>
+                    <option value="bonding">{vi ? "Icon: Trò chơi / Bonding" : "Icon: Bonding"}</option>
+                    <option value="contest">{vi ? "Icon: Cuộc thi (Cúp)" : "Icon: Contest"}</option>
+                    <option value="community">{vi ? "Icon: Cộng đồng / Quốc tế" : "Icon: Community"}</option>
+                  </select>
+                  <input
+                    type="number"
+                    min={0}
+                    className="fec-input"
+                    placeholder={vi ? "Thứ tự hiển thị" : "Display order"}
+                    value={activityForm.displayOrder}
+                    onChange={(e) =>
+                      setActivityForm({
+                        ...activityForm,
+                        displayOrder: Math.max(0, parseInt(e.target.value, 10) || 0),
+                      })
+                    }
+                  />
+                </div>
+
+                <div className="fec-grid-2">
+                  <input
+                    className="fec-input"
+                    required
+                    placeholder={vi ? "Lịch sinh hoạt * (VD: Thứ 4 & Thứ 7, 18:30 - 20:30)" : "Schedule *"}
+                    value={activityForm.schedule}
+                    onChange={(e) => setActivityForm({ ...activityForm, schedule: e.target.value })}
+                  />
+                  <input
+                    className="fec-input"
+                    required
+                    placeholder={vi ? "Địa điểm *" : "Location *"}
+                    value={activityForm.location}
+                    onChange={(e) => setActivityForm({ ...activityForm, location: e.target.value })}
+                  />
+                </div>
+
+                <textarea
+                  className="fec-textarea"
+                  rows={2}
+                  placeholder={vi ? "Mô tả chi tiết hoạt động..." : "Detailed description..."}
+                  value={activityForm.description}
+                  onChange={(e) => setActivityForm({ ...activityForm, description: e.target.value })}
+                />
+
+                <textarea
+                  className="fec-textarea"
+                  rows={3}
+                  placeholder={
+                    vi
+                      ? "Điểm nổi bật (mỗi dòng 1 ý)..."
+                      : "Highlights (one bullet per line)..."
+                  }
+                  value={activityForm.highlightsText}
+                  onChange={(e) => setActivityForm({ ...activityForm, highlightsText: e.target.value })}
+                />
+
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "0.75rem" }}>
+                  <label style={{ display: "inline-flex", alignItems: "center", gap: "0.45rem", fontSize: "0.86rem", fontWeight: 600, color: "#374151", cursor: "pointer" }}>
+                    <input
+                      type="checkbox"
+                      checked={activityForm.active}
+                      onChange={(e) => setActivityForm({ ...activityForm, active: e.target.checked })}
+                    />
+                    <span>{vi ? "Hiển thị công khai trên trang Hoạt động" : "Visible publicly on Activities page"}</span>
+                  </label>
+                  <div style={{ display: "flex", gap: "0.5rem" }}>
+                    <button type="button" className="fec-btn-secondary" onClick={closeActivityForm}>
+                      {vi ? "Hủy" : "Cancel"}
+                    </button>
+                    <button type="submit" className="fec-btn-primary" disabled={savingActivity}>
+                      {savingActivity
+                        ? vi
+                          ? "Đang lưu..."
+                          : "Saving..."
+                        : editingActivityId !== null
+                          ? vi
+                            ? "Cập Nhật Hoạt Động"
+                            : "Update Activity"
+                          : vi
+                            ? "Lưu Hoạt Động"
+                            : "Save Activity"}
+                    </button>
+                  </div>
+                </div>
+              </form>
+            )}
+
+            <div className="fec-table-wrap">
+              <table className="fec-table">
+                <thead>
+                  <tr>
+                    <th>{vi ? "Thứ tự" : "Order"}</th>
+                    <th>{vi ? "Hoạt động" : "Activity"}</th>
+                    <th>{vi ? "Danh mục" : "Category"}</th>
+                    <th>{vi ? "Lịch & Địa điểm" : "Schedule & Location"}</th>
+                    <th>{vi ? "Trạng thái" : "Status"}</th>
+                    <th>{vi ? "Thao tác" : "Actions"}</th>
+                  </tr>
+                </thead>
+                <tbody>
+                  {activities.map((act) => (
+                    <tr key={act.id}>
+                      <td style={{ fontWeight: 700, color: "#6b7280" }}>#{act.displayOrder}</td>
+                      <td>
+                        <div style={{ fontWeight: 800 }}>{act.title}</div>
+                        {act.tagline && (
+                          <div style={{ fontSize: "0.78rem", color: "#6b7280", fontStyle: "italic" }}>
+                            {act.tagline}
+                          </div>
+                        )}
+                      </td>
+                      <td>
+                        <span
+                          className={`fec-pill ${
+                            act.category === "regular"
+                              ? "blue"
+                              : act.category === "social"
+                                ? "green"
+                                : act.category === "contest"
+                                  ? "amber"
+                                  : "red"
+                          }`}
+                        >
+                          {act.category}
+                        </span>
+                      </td>
+                      <td style={{ fontSize: "0.83rem" }}>
+                        <div>{act.schedule}</div>
+                        <div style={{ color: "#6b7280" }}>{act.location}</div>
+                      </td>
+                      <td>
+                        <span className={`fec-pill ${act.active ? "green" : "amber"}`}>
+                          {act.active ? (vi ? "HIỂN THỊ" : "VISIBLE") : vi ? "ĐANG ẨN" : "HIDDEN"}
+                        </span>
+                      </td>
+                      <td>
+                        <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+                          <button
+                            type="button"
+                            className="fec-btn-secondary"
+                            style={{ padding: "0.4rem 0.65rem", fontSize: "0.78rem" }}
+                            onClick={() => openEditActivityForm(act)}
+                            title={vi ? "Chỉnh sửa hoạt động" : "Edit activity"}
+                          >
+                            <Pencil size={14} /> {vi ? "Sửa" : "Edit"}
+                          </button>
+                          <button
+                            type="button"
+                            className="fec-btn-secondary"
+                            style={{ padding: "0.4rem 0.65rem", fontSize: "0.78rem", color: "#b91c1c", borderColor: "#fecaca" }}
+                            onClick={() => handleDeleteActivity(act)}
+                            title={vi ? "Xóa hoạt động" : "Delete activity"}
+                          >
+                            <Trash2 size={14} /> {vi ? "Xóa" : "Delete"}
+                          </button>
+                        </div>
+                      </td>
+                    </tr>
+                  ))}
+                  {activities.length === 0 && (
+                    <tr>
+                      <td colSpan={6} style={{ textAlign: "center", color: "#6b7280", padding: "1.5rem" }}>
+                        {vi ? "Chưa có hoạt động nào. Bấm \"Thêm Hoạt Động Mới\" để tạo." : "No activities yet."}
+                      </td>
+                    </tr>
+                  )}
+                </tbody>
+              </table>
+            </div>
+          </div>
+        )}
+
         {/* TAB 3: EVENTS & ASYNC PDF CERTIFICATES */}
         {tab === "events" && (
           <div style={{ display: "flex", flexDirection: "column", gap: "1.25rem" }}>
@@ -1092,7 +1645,7 @@ export default function AdminConsole() {
                   <button
                     type="button"
                     className="fec-btn-primary"
-                    onClick={() => setShowEventForm(!showEventForm)}
+                    onClick={() => (showEventForm && editingEventId === null ? closeEventForm() : openCreateEventForm())}
                   >
                     <Plus size={16} /> {vi ? "Tạo Sự Kiện Mới" : "Create Event"}
                   </button>
@@ -1101,7 +1654,7 @@ export default function AdminConsole() {
 
               {showEventForm && (
                 <form
-                  onSubmit={handleCreateEvent}
+                  onSubmit={handleSaveEvent}
                   style={{
                     background: "#fafafa",
                     border: "1px solid #e5e7eb",
@@ -1112,7 +1665,26 @@ export default function AdminConsole() {
                     gap: "0.85rem",
                   }}
                 >
-                  <div className="fec-grid-2">
+                  <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
+                    <div style={{ fontWeight: 800, fontSize: "0.95rem", color: "#111827" }}>
+                      {editingEventId !== null
+                        ? vi
+                          ? `Đang chỉnh sửa sự kiện #${editingEventId}`
+                          : `Editing event #${editingEventId}`
+                        : vi
+                          ? "Tạo sự kiện mới"
+                          : "Create new event"}
+                    </div>
+                    <button
+                      type="button"
+                      className="fec-btn-secondary"
+                      style={{ padding: "0.3rem 0.6rem", fontSize: "0.78rem" }}
+                      onClick={closeEventForm}
+                    >
+                      <X size={14} /> {vi ? "Hủy" : "Cancel"}
+                    </button>
+                  </div>
+                  <div className="fec-grid-3">
                     <input
                       className="fec-input"
                       required
@@ -1129,6 +1701,15 @@ export default function AdminConsole() {
                       <option value="Talkshow">Talkshow</option>
                       <option value="Festival">Festival</option>
                       <option value="Competition">Competition</option>
+                    </select>
+                    <select
+                      className="fec-select"
+                      value={newEvent.status}
+                      onChange={(e) => setNewEvent({ ...newEvent, status: e.target.value })}
+                    >
+                      <option value="UPCOMING">{vi ? "Sắp diễn ra (UPCOMING)" : "Upcoming (UPCOMING)"}</option>
+                      <option value="CLOSED">{vi ? "Đóng đăng ký (CLOSED)" : "Closed (CLOSED)"}</option>
+                      <option value="PAST">{vi ? "Đã diễn ra (PAST)" : "Past (PAST)"}</option>
                     </select>
                   </div>
                   <div className="fec-grid-3">
@@ -1184,10 +1765,25 @@ export default function AdminConsole() {
                     value={newEvent.description}
                     onChange={(e) => setNewEvent({ ...newEvent, description: e.target.value })}
                   />
-                  <div>
-                    <button type="submit" className="fec-btn-primary">
-                      {vi ? "Lưu Sự Kiện" : "Save Event"}
+                  <div style={{ display: "flex", gap: "0.5rem" }}>
+                    <button type="submit" className="fec-btn-primary" disabled={savingEvent}>
+                      {savingEvent
+                        ? vi
+                          ? "Đang lưu..."
+                          : "Saving..."
+                        : editingEventId !== null
+                          ? vi
+                            ? "Cập Nhật Sự Kiện"
+                            : "Update Event"
+                          : vi
+                            ? "Lưu Sự Kiện"
+                            : "Save Event"}
                     </button>
+                    {editingEventId !== null && (
+                      <button type="button" className="fec-btn-secondary" onClick={closeEventForm}>
+                        {vi ? "Hủy" : "Cancel"}
+                      </button>
+                    )}
                   </div>
                 </form>
               )}
@@ -1208,7 +1804,12 @@ export default function AdminConsole() {
                       <tr key={evt.id}>
                         <td>
                           <div style={{ fontWeight: 800 }}>{evt.title}</div>
-                          <span className="fec-pill red" style={{ marginTop: 4 }}>{evt.category}</span>
+                          <div style={{ display: "flex", gap: "0.35rem", flexWrap: "wrap", marginTop: 4 }}>
+                            <span className="fec-pill red">{evt.category}</span>
+                            <span className={`fec-pill ${evt.status === "UPCOMING" ? "blue" : "amber"}`}>
+                              {evt.status}
+                            </span>
+                          </div>
                         </td>
                         <td style={{ fontSize: "0.84rem" }}>
                           <div>{evt.eventDate} ({evt.timeRange})</div>
@@ -1227,6 +1828,17 @@ export default function AdminConsole() {
                             {isAdmin && (
                               <button
                                 type="button"
+                                className="fec-btn-secondary"
+                                style={{ padding: "0.4rem 0.65rem", fontSize: "0.78rem" }}
+                                onClick={() => openEditEventForm(evt)}
+                                title={vi ? "Sửa sự kiện" : "Edit event"}
+                              >
+                                <Pencil size={14} /> {vi ? "Sửa" : "Edit"}
+                              </button>
+                            )}
+                            {isAdmin && (
+                              <button
+                                type="button"
                                 className="fec-btn-emerald"
                                 style={{ padding: "0.4rem 0.7rem", fontSize: "0.78rem" }}
                                 onClick={() => handleGenerateCertificates(evt)}
@@ -1238,7 +1850,7 @@ export default function AdminConsole() {
                               <button
                                 type="button"
                                 className="fec-btn-secondary"
-                                style={{ padding: "0.4rem 0.6rem" }}
+                                style={{ padding: "0.4rem 0.6rem", color: "#b91c1c", borderColor: "#fecaca" }}
                                 onClick={() => handleDeleteEvent(evt.id)}
                                 title={vi ? "Xóa sự kiện" : "Delete event"}
                               >
@@ -1313,14 +1925,18 @@ export default function AdminConsole() {
                   ? "Kho Học Liệu & Tài Liệu Training Theo Ban Chuyên Môn"
                   : "Learning & Training Materials by Department"}
               </h3>
-              <button type="button" className="fec-btn-primary" onClick={() => setShowMatForm(!showMatForm)}>
+              <button
+                type="button"
+                className="fec-btn-primary"
+                onClick={() => (showMatForm && editingMatId === null ? closeMatForm() : openCreateMatForm())}
+              >
                 <Plus size={16} /> {vi ? "Thêm Tài Liệu Training" : "Add Training Material"}
               </button>
             </div>
 
             {showMatForm && (
               <form
-                onSubmit={handleCreateMaterial}
+                onSubmit={handleSaveMaterial}
                 noValidate
                 style={{
                   background: "#fafafa",
@@ -1332,6 +1948,25 @@ export default function AdminConsole() {
                   gap: "0.85rem",
                 }}
               >
+                <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.5rem" }}>
+                  <div style={{ fontWeight: 800, fontSize: "0.95rem", color: "#111827" }}>
+                    {editingMatId !== null
+                      ? vi
+                        ? `Đang chỉnh sửa tài liệu #${editingMatId}`
+                        : `Editing material #${editingMatId}`
+                      : vi
+                        ? "Thêm tài liệu mới"
+                        : "Add new material"}
+                  </div>
+                  <button
+                    type="button"
+                    className="fec-btn-secondary"
+                    style={{ padding: "0.3rem 0.6rem", fontSize: "0.78rem" }}
+                    onClick={closeMatForm}
+                  >
+                    <X size={14} /> {vi ? "Hủy" : "Cancel"}
+                  </button>
+                </div>
                 {matFormError && (
                   <div className="fec-alert error" style={{ marginBottom: 0 }}>
                     {matFormError}
@@ -1396,15 +2031,43 @@ export default function AdminConsole() {
                     onChange={(e) => setNewMat({ ...newMat, level: e.target.value })}
                   />
                 </div>
+                <div className="fec-grid-2">
+                  <input
+                    className="fec-input"
+                    placeholder={vi ? "Thẻ tags (cách nhau bằng dấu phẩy, VD: Grammar, FEC)" : "Tags (comma-separated, e.g., Grammar, FEC)"}
+                    value={newMat.tags}
+                    onChange={(e) => setNewMat({ ...newMat, tags: e.target.value })}
+                  />
+                  <select
+                    className="fec-select"
+                    value={newMat.format}
+                    onChange={(e) => setNewMat({ ...newMat, format: e.target.value })}
+                  >
+                    <option value="PDF">PDF</option>
+                    <option value="DOCX">DOCX</option>
+                    <option value="SLIDE">SLIDE</option>
+                    <option value="AUDIO">AUDIO</option>
+                    <option value="MD">MARKDOWN</option>
+                  </select>
+                </div>
                 <div>
                   <label style={{ display: "flex", alignItems: "center", gap: "0.4rem", fontSize: "0.84rem", fontWeight: 700, marginBottom: "0.35rem", color: "#374151" }}>
                     <Upload size={14} />
                     <span>
-                      {vi
-                        ? "Tải tệp tài liệu từ thiết bị (PDF, DOCX, PPTX, XLSX, TXT, MD, ZIP, MP3, ảnh — tối đa 10MB)"
-                        : "Upload file from device (PDF, DOCX, PPTX, XLSX, TXT, MD, ZIP, MP3, images — max 10MB)"}
+                      {editingMatId !== null
+                        ? vi
+                          ? "Thay thế tệp đính kèm (tùy chọn — bỏ trống nếu giữ nguyên tệp cũ)"
+                          : "Replace attached file (optional — leave empty to keep existing file)"
+                        : vi
+                          ? "Tải tệp tài liệu từ thiết bị (PDF, DOCX, PPTX, XLSX, TXT, MD, ZIP, MP3, ảnh — tối đa 10MB)"
+                          : "Upload file from device (PDF, DOCX, PPTX, XLSX, TXT, MD, ZIP, MP3, images — max 10MB)"}
                     </span>
                   </label>
+                  {editingMatId !== null && editingMatFileName && !matFile && (
+                    <div style={{ fontSize: "0.78rem", color: "#4b5563", marginBottom: "0.35rem" }}>
+                      {vi ? "Tệp hiện tại:" : "Current file:"} <strong>{editingMatFileName}</strong>
+                    </div>
+                  )}
                   <input
                     type="file"
                     accept=".pdf,.doc,.docx,.ppt,.pptx,.xls,.xlsx,.txt,.md,.zip,.mp3,.wav,.png,.jpg,.jpeg,.webp"
@@ -1441,19 +2104,28 @@ export default function AdminConsole() {
                   value={newMat.contentMarkdown}
                   onChange={(e) => setNewMat({ ...newMat, contentMarkdown: e.target.value })}
                 />
-                <div>
+                <div style={{ display: "flex", gap: "0.5rem" }}>
                   <button type="submit" className="fec-btn-primary" disabled={uploadingMat}>
                     <Upload size={15} />
                     <span>
                       {uploadingMat
                         ? vi
-                          ? "Đang tải lên..."
-                          : "Uploading..."
-                        : vi
-                          ? "Xuất bản tài liệu"
-                          : "Publish material"}
+                          ? "Đang lưu..."
+                          : "Saving..."
+                        : editingMatId !== null
+                          ? vi
+                            ? "Cập Nhật Tài Liệu"
+                            : "Update Material"
+                          : vi
+                            ? "Xuất bản tài liệu"
+                            : "Publish material"}
                     </span>
                   </button>
+                  {editingMatId !== null && (
+                    <button type="button" className="fec-btn-secondary" onClick={closeMatForm}>
+                      {vi ? "Hủy" : "Cancel"}
+                    </button>
+                  )}
                 </div>
               </form>
             )}
@@ -1485,16 +2157,28 @@ export default function AdminConsole() {
                       <td style={{ fontFamily: "monospace", fontSize: "0.82rem" }}>{m.topicKey || "—"}</td>
                       <td>{m.downloads}</td>
                       <td>
-                        <button
-                          type="button"
-                          className="fec-btn-secondary"
-                          style={{ padding: "0.4rem 0.65rem", color: "#b91c1c", borderColor: "#fecaca" }}
-                          onClick={() => handleDeleteMaterial(m.id, m.title)}
-                          title={vi ? "Xóa tài liệu" : "Delete material"}
-                        >
-                          <Trash2 size={14} />
-                          <span>{vi ? "Xóa" : "Delete"}</span>
-                        </button>
+                        <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
+                          <button
+                            type="button"
+                            className="fec-btn-secondary"
+                            style={{ padding: "0.4rem 0.65rem", fontSize: "0.78rem" }}
+                            onClick={() => openEditMatForm(m)}
+                            title={vi ? "Sửa tài liệu" : "Edit material"}
+                          >
+                            <Pencil size={14} />
+                            <span>{vi ? "Sửa" : "Edit"}</span>
+                          </button>
+                          <button
+                            type="button"
+                            className="fec-btn-secondary"
+                            style={{ padding: "0.4rem 0.65rem", fontSize: "0.78rem", color: "#b91c1c", borderColor: "#fecaca" }}
+                            onClick={() => handleDeleteMaterial(m.id, m.title)}
+                            title={vi ? "Xóa tài liệu" : "Delete material"}
+                          >
+                            <Trash2 size={14} />
+                            <span>{vi ? "Xóa" : "Delete"}</span>
+                          </button>
+                        </div>
                       </td>
                     </tr>
                   ))}

@@ -81,4 +81,24 @@ public interface LearningMaterialRepository extends JpaRepository<LearningMateri
             @Param("topicKey") String topicKey,
             @Param("memberOnly") boolean memberOnly
     );
+    @Modifying(clearAutomatically = true, flushAutomatically = true)
+    @Query("""
+            UPDATE LearningMaterial m
+            SET m.fileName = :fileName,
+                m.fileContentType = :fileContentType,
+                m.fileData = :fileData,
+                m.fileSize = :fileSize,
+                m.fileUrl = :fileUrl,
+                m.format = :format
+            WHERE m.id = :id
+            """)
+    int updateFileAttachment(
+            @Param("id") Long id,
+            @Param("fileName") String fileName,
+            @Param("fileContentType") String fileContentType,
+            @Param("fileData") String fileData,
+            @Param("fileSize") String fileSize,
+            @Param("fileUrl") String fileUrl,
+            @Param("format") String format
+    );
 }

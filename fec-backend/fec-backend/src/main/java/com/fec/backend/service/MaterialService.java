@@ -206,26 +206,153 @@ public class MaterialService {
 
     @Transactional
     public Map<String, Object> updateMaterial(Long id, LearningMaterial updated) {
+        if (updated == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Dữ liệu cập nhật tài liệu không hợp lệ.");
+        }
         LearningMaterial existing = materialRepository.findMetadataById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy tài liệu."));
-        String department = updated.getDepartment() != null ? updated.getDepartment() : existing.getDepartment();
-        String format = updated.getFormat() != null ? updated.getFormat() : existing.getFormat();
+
+        String title = updated.getTitle() != null ? updated.getTitle().trim() : existing.getTitle();
+        if (title == null || title.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Vui lòng nhập tiêu đề tài liệu.");
+        }
+        String description = updated.getDescription() != null ? updated.getDescription().trim() : existing.getDescription();
+        String category = (updated.getCategory() != null && !updated.getCategory().isBlank())
+                ? updated.getCategory().trim().toLowerCase(Locale.ROOT)
+                : existing.getCategory();
+        String department = (updated.getDepartment() != null && !updated.getDepartment().isBlank())
+                ? updated.getDepartment().trim().toUpperCase(Locale.ROOT)
+                : existing.getDepartment();
+        String format = (updated.getFormat() != null && !updated.getFormat().isBlank())
+                ? updated.getFormat().trim().toUpperCase(Locale.ROOT)
+                : existing.getFormat();
+        String level = (updated.getLevel() != null && !updated.getLevel().isBlank())
+                ? updated.getLevel().trim()
+                : existing.getLevel();
+        String fileSize = (updated.getFileSize() != null && !updated.getFileSize().isBlank())
+                ? updated.getFileSize().trim()
+                : existing.getFileSize();
         String fileUrl = updated.getFileUrl() != null ? updated.getFileUrl() : existing.getFileUrl();
+        String contentMarkdown = updated.getContentMarkdown() != null ? updated.getContentMarkdown() : existing.getContentMarkdown();
+        String tags = updated.getTags() != null ? updated.getTags().trim() : existing.getTags();
+        String topicKey = updated.getTopicKey() != null ? updated.getTopicKey().trim() : existing.getTopicKey();
+
         materialRepository.updateMetadata(
                 id,
-                updated.getTitle(),
-                updated.getDescription(),
-                updated.getCategory(),
+                title,
+                description,
+                category,
                 department,
                 format,
-                updated.getLevel(),
-                updated.getFileSize(),
+                level,
+                fileSize,
                 fileUrl,
-                updated.getContentMarkdown(),
-                updated.getTags(),
-                updated.getTopicKey(),
+                contentMarkdown,
+                tags,
+                topicKey,
                 updated.isMemberOnly()
         );
+        return getMaterialById(id);
+    }
+
+    @Transactional
+    public Map<String, Object> updateMaterialWithFile(
+            Long id,
+            String title,
+            String description,
+            String category,
+            String department,
+            String format,
+            String level,
+            String topicKey,
+            String tags,
+            String contentMarkdown,
+            boolean memberOnly,
+            MultipartFile file
+    ) {
+        LearningMaterial existing = materialRepository.findMetadataById(id)
+                .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy tài liệu."));
+
+        if (title == null || title.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Vui lòng nhập tiêu đề tài liệu.");
+        }
+
+        String resolvedFormat = (format != null && !format.isBlank())
+                ? format.trim().toUpperCase(Locale.ROOT)
+                : existing.getFormat();
+        String resolvedSize = existing.getFileSize();
+        String resolvedFileUrl = existing.getFileUrl();
+
+        if (file != null && !file.isEmpty()) {
+            if (file.getSize() > MAX_MATERIAL_BYTES) {
+                throw new ApiException(HttpStatus.BAD_REQUEST, "Dung lượng file tài liệu không được vượt quá 10MB.");
+            }
+            String originalFileName = sanitizeFileName(file.getOriginalFilename());
+            String ext = extractExtension(originalFileName);
+            if (!ALLOWED_EXTS.contains(ext)) {
+                throw new ApiException(
+                        HttpStatus.BAD_REQUEST,
+                        "Định dạng file không được hỗ trợ. Hỗ trợ: PDF, DOC/DOCX, PPT/PPTX, XLS/XLSX, TXT, MD, ZIP, MP3, ảnh."
+                );
+            }
+            byte[] fileBytes;
+            try {
+                fileBytes = file.getBytes();
+            } catch (IOException ex) {
+                throw new ApiException(HttpStatus.INTERNAL_SERVER_ERROR, "Không thể đọc file tải lên.");
+            }
+            resolvedFormat = detectFormatFromExt(ext);
+            resolvedSize = formatFileSize(fileBytes.length);
+            String resolvedContentType = resolveContentType(ext, file.getContentType());
+            String base64Data = Base64.getEncoder().encodeToString(fileBytes);
+            resolvedFileUrl = "/api/materials/" + id + "/file";
+
+            if (existing.getFileName() != null && !existing.getFileName().equals(originalFileName)) {
+                try {
+                    Path oldFile = Paths.get(storageDir, "materials")
+                            .toAbsolutePath()
+                            .normalize()
+                            .resolve("mat-" + id + "-" + existing.getFileName());
+                    Files.deleteIfExists(oldFile);
+                } catch (IOException ignored) {
+                    // ignore cleanup
+                }
+            }
+            try {
+                Path matDir = Paths.get(storageDir, "materials").toAbsolutePath().normalize();
+                Files.createDirectories(matDir);
+                Files.write(matDir.resolve("mat-" + id + "-" + originalFileName), fileBytes);
+            } catch (IOException ignored) {
+                // DB holds authoritative copy
+            }
+
+            materialRepository.updateFileAttachment(
+                    id,
+                    originalFileName,
+                    resolvedContentType,
+                    base64Data,
+                    resolvedSize,
+                    resolvedFileUrl,
+                    resolvedFormat
+            );
+        }
+
+        materialRepository.updateMetadata(
+                id,
+                title.trim(),
+                description != null ? description.trim() : "",
+                (category != null && !category.isBlank()) ? category.trim().toLowerCase(Locale.ROOT) : existing.getCategory(),
+                (department != null && !department.isBlank()) ? department.trim().toUpperCase(Locale.ROOT) : existing.getDepartment(),
+                resolvedFormat,
+                (level != null && !level.isBlank()) ? level.trim() : existing.getLevel(),
+                resolvedSize,
+                resolvedFileUrl,
+                contentMarkdown != null ? contentMarkdown : "",
+                tags != null ? tags.trim() : "",
+                topicKey != null ? topicKey.trim() : "",
+                memberOnly
+        );
+
         return getMaterialById(id);
     }
 

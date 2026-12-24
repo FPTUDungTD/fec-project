@@ -90,17 +90,63 @@ public class EventService {
 
     @Transactional
     public Event updateEvent(Long id, Event updated) {
+        if (updated == null) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Dữ liệu cập nhật sự kiện không hợp lệ.");
+        }
         Event existing = eventRepository.findById(id)
                 .orElseThrow(() -> new ApiException(HttpStatus.NOT_FOUND, "Không tìm thấy sự kiện."));
-        existing.setTitle(updated.getTitle());
-        existing.setCategory(updated.getCategory());
-        existing.setDescription(updated.getDescription());
-        existing.setSpeaker(updated.getSpeaker());
-        if (updated.getEventDate() != null) existing.setEventDate(updated.getEventDate());
-        existing.setTimeRange(updated.getTimeRange());
-        existing.setLocation(updated.getLocation());
-        if (updated.getMaxCapacity() > 0) existing.setMaxCapacity(updated.getMaxCapacity());
-        if (updated.getStatus() != null && !updated.getStatus().isBlank()) existing.setStatus(updated.getStatus());
+
+        String title = updated.getTitle() != null ? updated.getTitle().trim() : "";
+        if (title.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Vui lòng nhập tên sự kiện.");
+        }
+        if (title.length() > 200) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Tên sự kiện tối đa 200 ký tự.");
+        }
+        existing.setTitle(title);
+
+        String category = updated.getCategory() != null ? updated.getCategory().trim() : "";
+        existing.setCategory(category.isBlank() ? existing.getCategory() : category);
+
+        existing.setDescription(updated.getDescription() != null ? updated.getDescription().trim() : "");
+
+        if (updated.getSpeaker() != null) {
+            String speaker = updated.getSpeaker().trim();
+            existing.setSpeaker(speaker.isEmpty() ? null : speaker);
+        } else {
+            existing.setSpeaker(null);
+        }
+
+        if (updated.getEventDate() != null) {
+            existing.setEventDate(updated.getEventDate());
+        }
+
+        String timeRange = updated.getTimeRange() != null ? updated.getTimeRange().trim() : "";
+        existing.setTimeRange(timeRange.isBlank() ? existing.getTimeRange() : timeRange);
+
+        String location = updated.getLocation() != null ? updated.getLocation().trim() : "";
+        if (location.isBlank()) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Vui lòng nhập địa điểm tổ chức sự kiện.");
+        }
+        if (location.length() > 200) {
+            throw new ApiException(HttpStatus.BAD_REQUEST, "Địa điểm tối đa 200 ký tự.");
+        }
+        existing.setLocation(location);
+
+        if (updated.getMaxCapacity() > 0) {
+            if (updated.getMaxCapacity() < existing.getRegisteredCount()) {
+                throw new ApiException(
+                        HttpStatus.BAD_REQUEST,
+                        "Sức chứa tối đa không thể nhỏ hơn số người đã đăng ký (" + existing.getRegisteredCount() + ")."
+                );
+            }
+            existing.setMaxCapacity(updated.getMaxCapacity());
+        }
+
+        if (updated.getStatus() != null && !updated.getStatus().isBlank()) {
+            existing.setStatus(updated.getStatus().trim().toUpperCase(Locale.ROOT));
+        }
+
         return eventRepository.save(existing);
     }
 

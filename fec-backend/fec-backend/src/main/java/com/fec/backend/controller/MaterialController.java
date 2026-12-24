@@ -90,6 +90,29 @@ public class MaterialController {
         return ResponseEntity.ok(materialService.updateMaterial(id, material));
     }
 
+    @PutMapping(value = "/admin/materials/{id}/upload", consumes = MediaType.MULTIPART_FORM_DATA_VALUE)
+    public ResponseEntity<Map<String, Object>> updateMaterialWithFile(
+            @PathVariable Long id,
+            @RequestParam("title") String title,
+            @RequestParam(value = "description", required = false, defaultValue = "") String description,
+            @RequestParam(value = "category", required = false, defaultValue = "grammar") String category,
+            @RequestParam(value = "department", required = false, defaultValue = "ALL") String department,
+            @RequestParam(value = "format", required = false, defaultValue = "PDF") String format,
+            @RequestParam(value = "level", required = false, defaultValue = "Mọi trình độ") String level,
+            @RequestParam(value = "topicKey", required = false, defaultValue = "") String topicKey,
+            @RequestParam(value = "tags", required = false, defaultValue = "") String tags,
+            @RequestParam(value = "contentMarkdown", required = false, defaultValue = "") String contentMarkdown,
+            @RequestParam(value = "memberOnly", required = false, defaultValue = "false") boolean memberOnly,
+            @RequestParam(value = "file", required = false) MultipartFile file
+    ) {
+        return ResponseEntity.ok(
+                materialService.updateMaterialWithFile(
+                        id, title, description, category, department, format, level,
+                        topicKey, tags, contentMarkdown, memberOnly, file
+                )
+        );
+    }
+
     @DeleteMapping("/admin/materials/{id}")
     public ResponseEntity<Map<String, String>> deleteMaterial(@PathVariable Long id) {
         materialService.deleteMaterial(id);
