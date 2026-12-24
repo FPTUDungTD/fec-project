@@ -217,11 +217,18 @@ export default function AdminConsole() {
       setBanner({
         type: "success",
         text: nextOpen
-          ? "Đã BẬT Cổng Tuyển quân! Nút Apply ngoài Landing Page đã tự động kích hoạt."
-          : "Đã TẮT Cổng Tuyển quân! Nút Apply ngoài Landing Page đã tự động vô hiệu hóa.",
+          ? vi
+            ? "Đã BẬT Cổng Tuyển quân! Nút Apply ngoài Landing Page đã tự động kích hoạt."
+            : "Recruitment portal ENABLED! The Apply button on the landing page is now active."
+          : vi
+            ? "Đã TẮT Cổng Tuyển quân! Nút Apply ngoài Landing Page đã tự động vô hiệu hóa."
+            : "Recruitment portal CLOSED! The Apply button on the landing page is now disabled.",
       });
     } catch (err) {
-      setBanner({ type: "error", text: err instanceof Error ? err.message : "Lỗi cập nhật." });
+      setBanner({
+        type: "error",
+        text: err instanceof Error ? err.message : vi ? "Lỗi cập nhật." : "Failed to update recruitment settings.",
+      });
     }
   };
 
@@ -230,7 +237,9 @@ export default function AdminConsole() {
 
   const handleCopyManualMail = async (draft: ManualMailDraft) => {
     try {
-      await navigator.clipboard.writeText(`Người nhận: ${draft.recipientEmail}\nTiêu đề: ${draft.subject}\n\n${draft.body}`);
+      await navigator.clipboard.writeText(
+        `${vi ? "Người nhận" : "Recipient"}: ${draft.recipientEmail}\n${vi ? "Tiêu đề" : "Subject"}: ${draft.subject}\n\n${draft.body}`
+      );
       setCopiedMail(true);
       window.setTimeout(() => setCopiedMail(false), 2000);
     } catch {
@@ -252,12 +261,18 @@ export default function AdminConsole() {
 
       const subject =
         res.manualEmailSubject ||
-        "[FEC - FPTU English Club] Chúc mừng bạn chính thức trở thành Thành viên FEC!";
+        (vi
+          ? "[FEC - FPTU English Club] Chúc mừng bạn chính thức trở thành Thành viên FEC!"
+          : "[FEC - FPTU English Club] Congratulations! You are now an official FEC Member!");
       const body =
         res.manualEmailBody ||
         (res.newlyCreatedAccount
-          ? `Xin chào ${app.fullName},\n\nChúc mừng bạn đã trúng tuyển vào FPTU English Club (FEC)!\n- Email đăng nhập: ${res.user.email}\n- Mật khẩu tạm thời: ${res.temporaryPassword}\n\nBe nice - Be kind - Be smart!\nBan Chủ nhiệm FPTU English Club (FEC)`
-          : `Xin chào ${app.fullName},\n\nChúc mừng bạn đã trúng tuyển vào FPTU English Club (FEC)! Tài khoản ${res.user.email} của bạn đã được nâng cấp lên vai trò Thành viên chính thức (MEMBER).\n\nBe nice - Be kind - Be smart!\nBan Chủ nhiệm FPTU English Club (FEC)`);
+          ? vi
+            ? `Xin chào ${app.fullName},\n\nChúc mừng bạn đã trúng tuyển vào FPTU English Club (FEC)!\n- Email đăng nhập: ${res.user.email}\n- Mật khẩu tạm thời: ${res.temporaryPassword}\n\nBe nice - Be kind - Be smart!\nBan Chủ nhiệm FPTU English Club (FEC)`
+            : `Hello ${app.fullName},\n\nCongratulations on being accepted into FPTU English Club (FEC)!\n- Login email: ${res.user.email}\n- Temporary password: ${res.temporaryPassword}\n\nBe nice - Be kind - Be smart!\nFEC Executive Board`
+          : vi
+            ? `Xin chào ${app.fullName},\n\nChúc mừng bạn đã trúng tuyển vào FPTU English Club (FEC)! Tài khoản ${res.user.email} của bạn đã được nâng cấp lên vai trò Thành viên chính thức (MEMBER).\n\nBe nice - Be kind - Be smart!\nBan Chủ nhiệm FPTU English Club (FEC)`
+            : `Hello ${app.fullName},\n\nCongratulations on being accepted into FPTU English Club (FEC)! Your account ${res.user.email} has been upgraded to official MEMBER role.\n\nBe nice - Be kind - Be smart!\nFEC Executive Board`);
 
       setManualMailDraft({
         recipientName: app.fullName,
@@ -270,12 +285,19 @@ export default function AdminConsole() {
       setBanner({
         type: "success",
         text: res.newlyCreatedAccount
-          ? `Đã duyệt ${app.fullName}! Tạo mới tài khoản MEMBER (${res.user.email} | MK tạm: ${res.temporaryPassword}). Bấm "Mở Gmail gửi ngay" bên dưới để gửi mail thủ công.`
-          : `Đã duyệt ${app.fullName}! Đã nâng cấp tài khoản ${res.user.email} lên role MEMBER. Bấm "Mở Gmail gửi ngay" bên dưới để gửi mail thủ công.`,
+          ? vi
+            ? `Đã duyệt ${app.fullName}! Tạo mới tài khoản MEMBER (${res.user.email} | MK tạm: ${res.temporaryPassword}). Bấm "Mở Gmail gửi ngay" bên dưới để gửi mail thủ công.`
+            : `Approved ${app.fullName}! Created a new MEMBER account (${res.user.email} | Temp password: ${res.temporaryPassword}). Click "Open in Gmail" below to send the email manually.`
+          : vi
+            ? `Đã duyệt ${app.fullName}! Đã nâng cấp tài khoản ${res.user.email} lên role MEMBER. Bấm "Mở Gmail gửi ngay" bên dưới để gửi mail thủ công.`
+            : `Approved ${app.fullName}! Upgraded ${res.user.email} to MEMBER role. Click "Open in Gmail" below to send the email manually.`,
       });
       await loadAll();
     } catch (err) {
-      setBanner({ type: "error", text: err instanceof Error ? err.message : "Lỗi duyệt đơn." });
+      setBanner({
+        type: "error",
+        text: err instanceof Error ? err.message : vi ? "Lỗi duyệt đơn." : "Failed to approve application.",
+      });
     }
   };
 
@@ -283,7 +305,9 @@ export default function AdminConsole() {
     setBanner(null);
     setCopiedMail(false);
     try {
-      const note = "Hẹn gặp lại bạn ở đợt tuyển tiếp theo của FEC!";
+      const note = vi
+        ? "Hẹn gặp lại bạn ở đợt tuyển tiếp theo của FEC!"
+        : "Hope to see you in the next FEC recruitment!";
       await apiFetch(`/admin/applications/${app.id}/reject`, {
         method: "POST",
         body: JSON.stringify({ reviewNote: note }),
@@ -291,17 +315,26 @@ export default function AdminConsole() {
       setManualMailDraft({
         recipientName: app.fullName,
         recipientEmail: app.email,
-        subject: "[FEC - FPTU English Club] Thông báo kết quả ứng tuyển thành viên",
-        body: `Xin chào ${app.fullName},\n\nCảm ơn bạn đã dành thời gian ứng tuyển vào FPTU English Club (FEC).\nRất tiếc trong đợt tuyển lần này chúng mình chưa thể đồng hành cùng bạn.\nGhi chú: ${note}\n\nBạn vẫn luôn được chào đón tham gia các buổi Weekly ESC và Workshop công khai của FEC!\nTrân trọng,\nFPTU English Club (FEC)`,
+        subject: vi
+          ? "[FEC - FPTU English Club] Thông báo kết quả ứng tuyển thành viên"
+          : "[FEC - FPTU English Club] Membership Application Result",
+        body: vi
+          ? `Xin chào ${app.fullName},\n\nCảm ơn bạn đã dành thời gian ứng tuyển vào FPTU English Club (FEC).\nRất tiếc trong đợt tuyển lần này chúng mình chưa thể đồng hành cùng bạn.\nGhi chú: ${note}\n\nBạn vẫn luôn được chào đón tham gia các buổi Weekly ESC và Workshop công khai của FEC!\nTrân trọng,\nFPTU English Club (FEC)`
+          : `Hello ${app.fullName},\n\nThank you for taking the time to apply to FPTU English Club (FEC).\nUnfortunately, we are unable to move forward with your application in this cycle.\nNote: ${note}\n\nYou are always welcome to join our public Weekly ESC sessions and Workshops!\nBest regards,\nFPTU English Club (FEC)`,
         kind: "REJECTED",
       });
       setBanner({
         type: "info",
-        text: `Đã từ chối đơn của ${app.fullName}. Bạn có thể bấm "Mở Gmail gửi ngay" bên dưới để gửi thông báo thủ công.`,
+        text: vi
+          ? `Đã từ chối đơn của ${app.fullName}. Bạn có thể bấm "Mở Gmail gửi ngay" bên dưới để gửi thông báo thủ công.`
+          : `Rejected ${app.fullName}'s application. Click "Open in Gmail" below to send the notification manually.`,
       });
       await loadAll();
     } catch (err) {
-      setBanner({ type: "error", text: err instanceof Error ? err.message : "Lỗi từ chối đơn." });
+      setBanner({
+        type: "error",
+        text: err instanceof Error ? err.message : vi ? "Lỗi từ chối đơn." : "Failed to reject application.",
+      });
     }
   };
 
@@ -311,10 +344,18 @@ export default function AdminConsole() {
         method: "PUT",
         body: JSON.stringify({ role }),
       });
-      setBanner({ type: "success", text: `Đã cập nhật vai trò người dùng #${userId} thành ${role}.` });
+      setBanner({
+        type: "success",
+        text: vi
+          ? `Đã cập nhật vai trò người dùng #${userId} thành ${role}.`
+          : `Updated user #${userId} role to ${role}.`,
+      });
       await loadAll();
     } catch (err) {
-      setBanner({ type: "error", text: err instanceof Error ? err.message : "Lỗi đổi vai trò." });
+      setBanner({
+        type: "error",
+        text: err instanceof Error ? err.message : vi ? "Lỗi đổi vai trò." : "Failed to update user role.",
+      });
     }
   };
 
@@ -325,8 +366,12 @@ export default function AdminConsole() {
       setBanner({
         type: "error",
         text: isSelf
-          ? "Không thể tự khóa tài khoản của chính mình."
-          : "Không thể khóa tài khoản Quản trị viên (ADMIN).",
+          ? vi
+            ? "Không thể tự khóa tài khoản của chính mình."
+            : "You cannot lock your own account."
+          : vi
+            ? "Không thể khóa tài khoản Quản trị viên (ADMIN)."
+            : "Cannot lock an Administrator (ADMIN) account.",
       });
       return;
     }
@@ -338,12 +383,19 @@ export default function AdminConsole() {
       setBanner({
         type: "success",
         text: u.state
-          ? `Đã khóa tài khoản ${u.email}.`
-          : `Đã mở khóa tài khoản ${u.email}.`,
+          ? vi
+            ? `Đã khóa tài khoản ${u.email}.`
+            : `Locked account ${u.email}.`
+          : vi
+            ? `Đã mở khóa tài khoản ${u.email}.`
+            : `Unlocked account ${u.email}.`,
       });
       await loadAll();
     } catch (err) {
-      setBanner({ type: "error", text: err instanceof Error ? err.message : "Lỗi cập nhật trạng thái." });
+      setBanner({
+        type: "error",
+        text: err instanceof Error ? err.message : vi ? "Lỗi cập nhật trạng thái." : "Failed to update account status.",
+      });
     }
   };
 
@@ -373,25 +425,39 @@ export default function AdminConsole() {
         maxCapacity: 100,
         status: "UPCOMING",
       });
-      setBanner({ type: "success", text: "Đã tạo sự kiện mới thành công!" });
+      setBanner({
+        type: "success",
+        text: vi ? "Đã tạo sự kiện mới thành công!" : "Event created successfully!",
+      });
       await loadAll();
     } catch (err) {
-      setBanner({ type: "error", text: err instanceof Error ? err.message : "Lỗi tạo sự kiện." });
+      setBanner({
+        type: "error",
+        text: err instanceof Error ? err.message : vi ? "Lỗi tạo sự kiện." : "Failed to create event.",
+      });
     }
   };
 
   const handleDeleteEvent = async (id: number) => {
-    if (!confirm("Xác nhận xóa sự kiện này?")) return;
+    if (!confirm(vi ? "Xác nhận xóa sự kiện này?" : "Are you sure you want to delete this event?")) return;
     try {
       await apiFetch(`/admin/events/${id}`, { method: "DELETE" });
       await loadAll();
     } catch (err) {
-      setBanner({ type: "error", text: err instanceof Error ? err.message : "Lỗi xóa sự kiện." });
+      setBanner({
+        type: "error",
+        text: err instanceof Error ? err.message : vi ? "Lỗi xóa sự kiện." : "Failed to delete event.",
+      });
     }
   };
 
   const handleGenerateCertificates = async (evt: EventAdminItem) => {
-    setBanner({ type: "info", text: `Đang đưa tác vụ xuất PDF chứng chỉ hàng loạt cho "${evt.title}" vào hàng đợi Async...` });
+    setBanner({
+      type: "info",
+      text: vi
+        ? `Đang đưa tác vụ xuất PDF chứng chỉ hàng loạt cho "${evt.title}" vào hàng đợi Async...`
+        : `Queuing batch PDF certificate generation for "${evt.title}"...`,
+    });
     try {
       const job = await apiFetch<{ jobId: string; status: string; totalCount: number }>(
         `/admin/events/${evt.id}/certificates/generate`,
@@ -408,15 +474,25 @@ export default function AdminConsole() {
           setSelectedEventCerts({ eventId: evt.id, eventTitle: evt.title, certs });
           setBanner({
             type: "success",
-            text: `Hoàn tất Job ${job.jobId}: Đã xuất ${status.processedCount}/${status.totalCount} chứng chỉ PDF cho những người đã Check-in!`,
+            text: vi
+              ? `Hoàn tất Job ${job.jobId}: Đã xuất ${status.processedCount}/${status.totalCount} chứng chỉ PDF cho những người đã Check-in!`
+              : `Completed Job ${job.jobId}: Generated ${status.processedCount}/${status.totalCount} PDF certificates for checked-in attendees!`,
           });
           await loadAll();
           return;
         }
       }
-      setBanner({ type: "info", text: `Job ${job.jobId} đang xử lý nền (Async Queue).` });
+      setBanner({
+        type: "info",
+        text: vi
+          ? `Job ${job.jobId} đang xử lý nền (Async Queue).`
+          : `Job ${job.jobId} is still processing in the background.`,
+      });
     } catch (err) {
-      setBanner({ type: "error", text: err instanceof Error ? err.message : "Lỗi xuất chứng chỉ." });
+      setBanner({
+        type: "error",
+        text: err instanceof Error ? err.message : vi ? "Lỗi xuất chứng chỉ." : "Failed to generate certificates.",
+      });
     }
   };
 
@@ -443,7 +519,7 @@ export default function AdminConsole() {
         fd.append("category", newMat.category);
         fd.append("department", newMat.department);
         fd.append("format", newMat.format);
-        fd.append("level", newMat.level.trim() || "Mọi trình độ");
+        fd.append("level", newMat.level.trim() || (vi ? "Mọi trình độ" : "All levels"));
         fd.append("topicKey", newMat.topicKey.trim());
         fd.append("tags", newMat.tags.trim());
         fd.append("contentMarkdown", newMat.contentMarkdown);
@@ -488,14 +564,22 @@ export default function AdminConsole() {
   };
 
   const handleDeleteMaterial = async (id: number, title: string) => {
-    if (!confirm(`Xác nhận xóa tài liệu "${title}"?`)) return;
+    if (!confirm(vi ? `Xác nhận xóa tài liệu "${title}"?` : `Are you sure you want to delete "${title}"?`)) return;
     setBanner(null);
     try {
       await apiFetch(`/admin/materials/${id}`, { method: "DELETE" });
-      setBanner({ type: "success", text: `Đã xóa tài liệu "${title}" khỏi kho học liệu.` });
+      setBanner({
+        type: "success",
+        text: vi
+          ? `Đã xóa tài liệu "${title}" khỏi kho học liệu.`
+          : `Deleted "${title}" from the materials library.`,
+      });
       await loadAll();
     } catch (err) {
-      setBanner({ type: "error", text: err instanceof Error ? err.message : "Lỗi xóa tài liệu." });
+      setBanner({
+        type: "error",
+        text: err instanceof Error ? err.message : vi ? "Lỗi xóa tài liệu." : "Failed to delete material.",
+      });
     }
   };
 
@@ -639,10 +723,18 @@ export default function AdminConsole() {
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: "1rem" }}>
                 <div>
                   <h2 style={{ fontSize: "1.15rem", fontWeight: 800 }}>
-                    Cấu Hình Cổng Tuyển Quân (Recruitment Toggle)
+                    {vi ? "Cấu Hình Cổng Tuyển Quân (Recruitment Toggle)" : "Recruitment Portal Settings"}
                   </h2>
                   <p style={{ fontSize: "0.88rem", color: "#4b5563" }}>
-                    Bật/tắt đợt tuyển thành viên — nút <strong>Apply</strong> trên Landing Page sẽ tự động kích hoạt hoặc vô hiệu hóa theo cờ này.
+                    {vi ? (
+                      <>
+                        Bật/tắt đợt tuyển thành viên — nút <strong>Apply</strong> trên Landing Page sẽ tự động kích hoạt hoặc vô hiệu hóa theo cờ này.
+                      </>
+                    ) : (
+                      <>
+                        Toggle member recruitment — the <strong>Apply</strong> button on the landing page automatically enables or disables based on this switch.
+                      </>
+                    )}
                   </p>
                 </div>
                 <button
@@ -652,7 +744,13 @@ export default function AdminConsole() {
                 >
                   {recruitment.recruitmentOpen ? <ToggleRight size={20} /> : <ToggleLeft size={20} />}
                   <span>
-                    {recruitment.recruitmentOpen ? "ĐANG MỞ — Bấm để Đóng" : "ĐANG ĐÓNG — Bấm để Mở"}
+                    {recruitment.recruitmentOpen
+                      ? vi
+                        ? "ĐANG MỞ — Bấm để Đóng"
+                        : "OPEN — Click to Close"
+                      : vi
+                        ? "ĐANG ĐÓNG — Bấm để Mở"
+                        : "CLOSED — Click to Open"}
                   </span>
                 </button>
               </div>
@@ -661,21 +759,21 @@ export default function AdminConsole() {
                   className="fec-input"
                   value={recTitle}
                   onChange={(e) => setRecTitle(e.target.value)}
-                  placeholder="Tên đợt tuyển quân..."
+                  placeholder={vi ? "Tên đợt tuyển quân..." : "Recruitment cycle title..."}
                 />
                 <div style={{ display: "flex", gap: "0.5rem" }}>
                   <input
                     className="fec-input"
                     value={recDeadline}
                     onChange={(e) => setRecDeadline(e.target.value)}
-                    placeholder="Hạn chót (VD: 31/12/2026)"
+                    placeholder={vi ? "Hạn chót (VD: 31/12/2026)" : "Deadline (e.g., Dec 31, 2026)"}
                   />
                   <button
                     type="button"
                     className="fec-btn-secondary"
                     onClick={() => handleToggleRecruitment(recruitment.recruitmentOpen)}
                   >
-                    Lưu thông tin
+                    {vi ? "Lưu thông tin" : "Save settings"}
                   </button>
                 </div>
               </div>
@@ -683,18 +781,18 @@ export default function AdminConsole() {
 
             <div className="fec-card">
               <h3 style={{ fontSize: "1.1rem", fontWeight: 800, marginBottom: "1rem" }}>
-                Danh Sách Đơn Ứng Tuyển Thành Viên ({applications.length})
+                {vi ? "Danh Sách Đơn Ứng Tuyển Thành Viên" : "Member Applications"} ({applications.length})
               </h3>
               <div className="fec-table-wrap">
                 <table className="fec-table">
                   <thead>
                     <tr>
-                      <th>Ứng viên</th>
-                      <th>Ban nguyện vọng</th>
-                      <th>Trình độ & CV</th>
-                      <th>Giới thiệu</th>
-                      <th>Trạng thái</th>
-                      <th>Thao tác</th>
+                      <th>{vi ? "Ứng viên" : "Applicant"}</th>
+                      <th>{vi ? "Ban nguyện vọng" : "Department"}</th>
+                      <th>{vi ? "Trình độ & CV" : "Level & CV"}</th>
+                      <th>{vi ? "Giới thiệu" : "Introduction"}</th>
+                      <th>{vi ? "Trạng thái" : "Status"}</th>
+                      <th>{vi ? "Thao tác" : "Actions"}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -718,7 +816,7 @@ export default function AdminConsole() {
                               rel="noopener noreferrer"
                               style={{ fontSize: "0.78rem", color: "#dd2b2b", fontWeight: 700 }}
                             >
-                              Xem CV <ExternalLink size={12} style={{ display: "inline" }} />
+                              {vi ? "Xem CV" : "View CV"} <ExternalLink size={12} style={{ display: "inline" }} />
                             </a>
                           )}
                         </td>
@@ -747,7 +845,7 @@ export default function AdminConsole() {
                                 style={{ padding: "0.4rem 0.7rem", fontSize: "0.78rem" }}
                                 onClick={() => handleApproveApp(app)}
                               >
-                                <CheckCircle2 size={14} /> Duyệt
+                                <CheckCircle2 size={14} /> {vi ? "Duyệt" : "Approve"}
                               </button>
                               <button
                                 type="button"
@@ -755,7 +853,7 @@ export default function AdminConsole() {
                                 style={{ padding: "0.4rem 0.7rem", fontSize: "0.78rem" }}
                                 onClick={() => handleRejectApp(app)}
                               >
-                                <XCircle size={14} /> Từ chối
+                                <XCircle size={14} /> {vi ? "Từ chối" : "Reject"}
                               </button>
                             </div>
                           ) : (
@@ -763,18 +861,26 @@ export default function AdminConsole() {
                               href={buildGmailComposeUrl(
                                 app.email,
                                 app.status === "APPROVED"
-                                  ? "[FEC - FPTU English Club] Chúc mừng bạn chính thức trở thành Thành viên FEC!"
-                                  : "[FEC - FPTU English Club] Thông báo kết quả ứng tuyển thành viên",
+                                  ? vi
+                                    ? "[FEC - FPTU English Club] Chúc mừng bạn chính thức trở thành Thành viên FEC!"
+                                    : "[FEC - FPTU English Club] Congratulations! You are now an official FEC Member!"
+                                  : vi
+                                    ? "[FEC - FPTU English Club] Thông báo kết quả ứng tuyển thành viên"
+                                    : "[FEC - FPTU English Club] Membership Application Result",
                                 app.status === "APPROVED"
-                                  ? `Xin chào ${app.fullName},\n\nChúc mừng bạn đã trúng tuyển vào Ban ${app.department.toUpperCase()} của FPTU English Club (FEC)!\n\nBe nice - Be kind - Be smart!\nBan Chủ nhiệm FPTU English Club (FEC)`
-                                  : `Xin chào ${app.fullName},\n\nCảm ơn bạn đã dành thời gian ứng tuyển vào FPTU English Club (FEC). Hẹn gặp lại bạn ở đợt tuyển tiếp theo!\n\nTrân trọng,\nFPTU English Club (FEC)`
+                                  ? vi
+                                    ? `Xin chào ${app.fullName},\n\nChúc mừng bạn đã trúng tuyển vào Ban ${app.department.toUpperCase()} của FPTU English Club (FEC)!\n\nBe nice - Be kind - Be smart!\nBan Chủ nhiệm FPTU English Club (FEC)`
+                                    : `Hello ${app.fullName},\n\nCongratulations on being accepted into the ${app.department.toUpperCase()} department of FPTU English Club (FEC)!\n\nBe nice - Be kind - Be smart!\nFEC Executive Board`
+                                  : vi
+                                    ? `Xin chào ${app.fullName},\n\nCảm ơn bạn đã dành thời gian ứng tuyển vào FPTU English Club (FEC). Hẹn gặp lại bạn ở đợt tuyển tiếp theo!\n\nTrân trọng,\nFPTU English Club (FEC)`
+                                    : `Hello ${app.fullName},\n\nThank you for applying to FPTU English Club (FEC). We hope to see you in the next recruitment cycle!\n\nBest regards,\nFPTU English Club (FEC)`
                               )}
                               target="_blank"
                               rel="noopener noreferrer"
                               className="fec-btn-secondary"
                               style={{ padding: "0.35rem 0.65rem", fontSize: "0.78rem" }}
                             >
-                              <Mail size={13} /> Gửi mail
+                              <Mail size={13} /> {vi ? "Gửi mail" : "Send email"}
                             </a>
                           )}
                         </td>
@@ -796,7 +902,7 @@ export default function AdminConsole() {
                 <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", gap: "0.75rem", marginBottom: "0.75rem", flexWrap: "wrap" }}>
                   <h3 style={{ fontSize: "1rem", fontWeight: 800, display: "flex", alignItems: "center", gap: "0.45rem" }}>
                     <Mail size={16} color={manualMailDraft.kind === "APPROVED" ? "#059669" : "#dd2b2b"} />
-                    Gửi Email Thông Báo Thủ Công — {manualMailDraft.recipientName}
+                    {vi ? "Gửi Email Thông Báo Thủ Công" : "Send Manual Notification Email"} — {manualMailDraft.recipientName}
                   </h3>
                   <button
                     type="button"
@@ -804,12 +910,12 @@ export default function AdminConsole() {
                     style={{ padding: "0.3rem 0.55rem", fontSize: "0.78rem" }}
                     onClick={() => setManualMailDraft(null)}
                   >
-                    <X size={14} /> Đóng
+                    <X size={14} /> {vi ? "Đóng" : "Close"}
                   </button>
                 </div>
                 <div style={{ fontSize: "0.84rem", color: "#374151", marginBottom: "0.6rem" }}>
-                  <div><strong>Người nhận:</strong> {manualMailDraft.recipientEmail}</div>
-                  <div><strong>Tiêu đề:</strong> {manualMailDraft.subject}</div>
+                  <div><strong>{vi ? "Người nhận:" : "Recipient:"}</strong> {manualMailDraft.recipientEmail}</div>
+                  <div><strong>{vi ? "Tiêu đề:" : "Subject:"}</strong> {manualMailDraft.subject}</div>
                 </div>
                 <textarea
                   className="fec-textarea"
@@ -829,7 +935,7 @@ export default function AdminConsole() {
                     rel="noopener noreferrer"
                     className="fec-btn-emerald"
                   >
-                    <Mail size={15} /> Mở Gmail gửi ngay
+                    <Mail size={15} /> {vi ? "Mở Gmail gửi ngay" : "Open in Gmail"}
                   </a>
                   <button
                     type="button"
@@ -837,7 +943,15 @@ export default function AdminConsole() {
                     onClick={() => handleCopyManualMail(manualMailDraft)}
                   >
                     {copiedMail ? <Check size={15} color="#059669" /> : <Copy size={15} />}
-                    <span>{copiedMail ? "Đã copy nội dung!" : "Copy nội dung"}</span>
+                    <span>
+                      {copiedMail
+                        ? vi
+                          ? "Đã copy nội dung!"
+                          : "Copied!"
+                        : vi
+                          ? "Copy nội dung"
+                          : "Copy content"}
+                    </span>
                   </button>
                 </div>
               </div>
@@ -849,18 +963,18 @@ export default function AdminConsole() {
         {tab === "users" && isAdmin && (
           <div className="fec-card">
             <h3 style={{ fontSize: "1.1rem", fontWeight: 800, marginBottom: "1rem" }}>
-              Quản Lý Tài Khoản & Phân Quyền RBAC
+              {vi ? "Quản Lý Tài Khoản & Phân Quyền RBAC" : "User Accounts & Role Management (RBAC)"}
             </h3>
             <div className="fec-table-wrap">
               <table className="fec-table">
                 <thead>
                   <tr>
-                    <th>Thành viên</th>
-                    <th>Email / MSSV</th>
-                    <th>Ban</th>
-                    <th>Vai trò (Role)</th>
-                    <th>Trạng thái</th>
-                    <th>Khóa / Mở</th>
+                    <th>{vi ? "Thành viên" : "Member"}</th>
+                    <th>{vi ? "Email / MSSV" : "Email / Student ID"}</th>
+                    <th>{vi ? "Ban" : "Department"}</th>
+                    <th>{vi ? "Vai trò (Role)" : "Role"}</th>
+                    <th>{vi ? "Trạng thái" : "Status"}</th>
+                    <th>{vi ? "Khóa / Mở" : "Lock / Unlock"}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -884,7 +998,7 @@ export default function AdminConsole() {
                                 {u.fullName || u.username}
                                 {isSelf && (
                                   <span style={{ marginLeft: "0.4rem", fontSize: "0.72rem", color: "#dd2b2b", fontWeight: 700 }}>
-                                    (Bạn)
+                                    {vi ? "(Bạn)" : "(You)"}
                                   </span>
                                 )}
                               </div>
@@ -909,7 +1023,13 @@ export default function AdminConsole() {
                             }}
                             value={u.role}
                             disabled={isSelf}
-                            title={isSelf ? "Không thể tự đổi vai trò của chính mình" : undefined}
+                            title={
+                              isSelf
+                                ? vi
+                                  ? "Không thể tự đổi vai trò của chính mình"
+                                  : "You cannot change your own role"
+                                : undefined
+                            }
                             onChange={(e) => handleChangeRole(u.userId, e.target.value)}
                           >
                             <option value="ADMIN">ADMIN</option>
@@ -928,10 +1048,14 @@ export default function AdminConsole() {
                           {lockProtected ? (
                             <span
                               className="fec-pill blue"
-                              title="Không thể khóa tài khoản Quản trị viên (ADMIN)"
+                              title={
+                                vi
+                                  ? "Không thể khóa tài khoản Quản trị viên (ADMIN)"
+                                  : "Administrator (ADMIN) accounts cannot be locked"
+                              }
                               style={{ display: "inline-flex", alignItems: "center", gap: "0.3rem" }}
                             >
-                              <Shield size={13} /> Được bảo vệ
+                              <Shield size={13} /> {vi ? "Được bảo vệ" : "Protected"}
                             </span>
                           ) : (
                             <button
@@ -941,7 +1065,7 @@ export default function AdminConsole() {
                               onClick={() => handleToggleUserState(u)}
                             >
                               {u.state ? <Lock size={13} /> : <Unlock size={13} />}
-                              <span>{u.state ? "Khóa" : "Mở"}</span>
+                              <span>{u.state ? (vi ? "Khóa" : "Lock") : vi ? "Mở" : "Unlock"}</span>
                             </button>
                           )}
                         </td>
@@ -960,7 +1084,9 @@ export default function AdminConsole() {
             <div className="fec-card">
               <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap", gap: "0.5rem" }}>
                 <h3 style={{ fontSize: "1.1rem", fontWeight: 800 }}>
-                  Quản Trị Sự Kiện, Sức Chứa & Xuất Chứng Chỉ Hàng Loạt (Async PDF)
+                  {vi
+                    ? "Quản Trị Sự Kiện, Sức Chứa & Xuất Chứng Chỉ Hàng Loạt (Async PDF)"
+                    : "Event Management, Capacity & Batch PDF Certificates"}
                 </h3>
                 {isAdmin && (
                   <button
@@ -968,7 +1094,7 @@ export default function AdminConsole() {
                     className="fec-btn-primary"
                     onClick={() => setShowEventForm(!showEventForm)}
                   >
-                    <Plus size={16} /> Tạo Sự Kiện Mới
+                    <Plus size={16} /> {vi ? "Tạo Sự Kiện Mới" : "Create Event"}
                   </button>
                 )}
               </div>
@@ -990,7 +1116,7 @@ export default function AdminConsole() {
                     <input
                       className="fec-input"
                       required
-                      placeholder="Tên sự kiện *"
+                      placeholder={vi ? "Tên sự kiện *" : "Event title *"}
                       value={newEvent.title}
                       onChange={(e) => setNewEvent({ ...newEvent, title: e.target.value })}
                     />
@@ -1016,7 +1142,7 @@ export default function AdminConsole() {
                     <input
                       className="fec-input"
                       required
-                      placeholder="Khung giờ (VD: 14:00 - 17:00)"
+                      placeholder={vi ? "Khung giờ (VD: 14:00 - 17:00)" : "Time range (e.g., 14:00 - 17:00)"}
                       value={newEvent.timeRange}
                       onChange={(e) => setNewEvent({ ...newEvent, timeRange: e.target.value })}
                     />
@@ -1025,7 +1151,7 @@ export default function AdminConsole() {
                       min={1}
                       required
                       className="fec-input"
-                      placeholder="Sức chứa tối đa"
+                      placeholder={vi ? "Sức chứa tối đa" : "Max capacity"}
                       value={newEvent.maxCapacity || ""}
                       onChange={(e) => {
                         const parsed = parseInt(e.target.value, 10);
@@ -1039,14 +1165,14 @@ export default function AdminConsole() {
                   <div className="fec-grid-2">
                     <input
                       className="fec-input"
-                      placeholder="Địa điểm *"
+                      placeholder={vi ? "Địa điểm *" : "Location *"}
                       required
                       value={newEvent.location}
                       onChange={(e) => setNewEvent({ ...newEvent, location: e.target.value })}
                     />
                     <input
                       className="fec-input"
-                      placeholder="Diễn giả khách mời"
+                      placeholder={vi ? "Diễn giả khách mời" : "Guest speaker"}
                       value={newEvent.speaker}
                       onChange={(e) => setNewEvent({ ...newEvent, speaker: e.target.value })}
                     />
@@ -1054,13 +1180,13 @@ export default function AdminConsole() {
                   <textarea
                     className="fec-textarea"
                     rows={2}
-                    placeholder="Mô tả sự kiện..."
+                    placeholder={vi ? "Mô tả sự kiện..." : "Event description..."}
                     value={newEvent.description}
                     onChange={(e) => setNewEvent({ ...newEvent, description: e.target.value })}
                   />
                   <div>
                     <button type="submit" className="fec-btn-primary">
-                      Lưu Sự Kiện
+                      {vi ? "Lưu Sự Kiện" : "Save Event"}
                     </button>
                   </div>
                 </form>
@@ -1070,11 +1196,11 @@ export default function AdminConsole() {
                 <table className="fec-table">
                   <thead>
                     <tr>
-                      <th>Sự kiện</th>
-                      <th>Ngày & Địa điểm</th>
-                      <th>Đăng ký / Sức chứa</th>
-                      <th>Đã Check-in</th>
-                      <th>Thao tác</th>
+                      <th>{vi ? "Sự kiện" : "Event"}</th>
+                      <th>{vi ? "Ngày & Địa điểm" : "Date & Location"}</th>
+                      <th>{vi ? "Đăng ký / Sức chứa" : "Registered / Capacity"}</th>
+                      <th>{vi ? "Đã Check-in" : "Checked In"}</th>
+                      <th>{vi ? "Thao tác" : "Actions"}</th>
                     </tr>
                   </thead>
                   <tbody>
@@ -1092,7 +1218,9 @@ export default function AdminConsole() {
                           {evt.registeredCount} / {evt.maxCapacity}
                         </td>
                         <td>
-                          <span className="fec-pill green">{evt.checkedInCount} người</span>
+                          <span className="fec-pill green">
+                            {evt.checkedInCount} {vi ? "người" : "attendees"}
+                          </span>
                         </td>
                         <td>
                           <div style={{ display: "flex", gap: "0.4rem", flexWrap: "wrap" }}>
@@ -1103,7 +1231,7 @@ export default function AdminConsole() {
                                 style={{ padding: "0.4rem 0.7rem", fontSize: "0.78rem" }}
                                 onClick={() => handleGenerateCertificates(evt)}
                               >
-                                <Award size={14} /> Xuất PDF Chứng Chỉ
+                                <Award size={14} /> {vi ? "Xuất PDF Chứng Chỉ" : "Generate PDF Certificates"}
                               </button>
                             )}
                             {isAdmin && (
@@ -1112,7 +1240,7 @@ export default function AdminConsole() {
                                 className="fec-btn-secondary"
                                 style={{ padding: "0.4rem 0.6rem" }}
                                 onClick={() => handleDeleteEvent(evt.id)}
-                                title="Xóa sự kiện"
+                                title={vi ? "Xóa sự kiện" : "Delete event"}
                               >
                                 <Trash2 size={14} />
                               </button>
@@ -1129,15 +1257,15 @@ export default function AdminConsole() {
             {selectedEventCerts && (
               <div className="fec-card" style={{ borderColor: "#a7f3d0" }}>
                 <h3 style={{ fontSize: "1.05rem", fontWeight: 800, marginBottom: "0.85rem", color: "#065f46" }}>
-                  Chứng Chỉ PDF Đã Cấp — {selectedEventCerts.eventTitle} ({selectedEventCerts.certs.length})
+                  {vi ? "Chứng Chỉ PDF Đã Cấp" : "Issued PDF Certificates"} — {selectedEventCerts.eventTitle} ({selectedEventCerts.certs.length})
                 </h3>
                 <div className="fec-table-wrap">
                   <table className="fec-table">
                     <thead>
                       <tr>
-                        <th>Người nhận</th>
-                        <th>Mã xác thực</th>
-                        <th>Tải PDF / Tra cứu</th>
+                        <th>{vi ? "Người nhận" : "Recipient"}</th>
+                        <th>{vi ? "Mã xác thực" : "Verify Code"}</th>
+                        <th>{vi ? "Tải PDF / Tra cứu" : "Download PDF / Verify"}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -1181,10 +1309,12 @@ export default function AdminConsole() {
           <div className="fec-card">
             <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "1rem", flexWrap: "wrap", gap: "0.5rem" }}>
               <h3 style={{ fontSize: "1.1rem", fontWeight: 800 }}>
-                Kho Học Liệu & Tài Liệu Training Theo Ban Chuyên Môn
+                {vi
+                  ? "Kho Học Liệu & Tài Liệu Training Theo Ban Chuyên Môn"
+                  : "Learning & Training Materials by Department"}
               </h3>
               <button type="button" className="fec-btn-primary" onClick={() => setShowMatForm(!showMatForm)}>
-                <Plus size={16} /> Thêm Tài Liệu Training
+                <Plus size={16} /> {vi ? "Thêm Tài Liệu Training" : "Add Training Material"}
               </button>
             </div>
 
@@ -1211,7 +1341,7 @@ export default function AdminConsole() {
                   <input
                     className="fec-input"
                     required
-                    placeholder="Tiêu đề tài liệu *"
+                    placeholder={vi ? "Tiêu đề tài liệu *" : "Material title *"}
                     value={newMat.title}
                     onChange={(e) => setNewMat({ ...newMat, title: e.target.value })}
                   />
@@ -1220,11 +1350,21 @@ export default function AdminConsole() {
                     value={newMat.department}
                     onChange={(e) => setNewMat({ ...newMat, department: e.target.value })}
                   >
-                    <option value="ACADEMIC">Ban Chuyên môn (ACADEMIC)</option>
-                    <option value="EXTERNAL">Ban Đối nội (INTERNAL)</option>
-                    <option value="CONTENT">Ban Nội dung (CONTENT)</option>
-                    <option value="MEDIA">Ban Truyền thông (MEDIA)</option>
-                    <option value="ALL">Chung toàn CLB (ALL)</option>
+                    <option value="ACADEMIC">
+                      {vi ? "Ban Chuyên môn (ACADEMIC)" : "Academic (ACADEMIC)"}
+                    </option>
+                    <option value="INTERNAL RELATIONS">
+                      {vi ? "Ban Đối nội (INTERNAL RELATIONS)" : "Internal Relations (INTERNAL RELATIONS)"}
+                    </option>
+                    <option value="CONTENT">
+                      {vi ? "Ban Nội dung (CONTENT)" : "Content (CONTENT)"}
+                    </option>
+                    <option value="COMUNICATION">
+                      {vi ? "Ban Truyền thông (COMUNICATION)" : "Communication (COMUNICATION)"}
+                    </option>
+                    <option value="ALL">
+                      {vi ? "Chung toàn CLB (ALL)" : "All Club (ALL)"}
+                    </option>
                   </select>
                 </div>
                 <div className="fec-grid-3">
@@ -1241,13 +1381,17 @@ export default function AdminConsole() {
                   </select>
                   <input
                     className="fec-input"
-                    placeholder="Topic key AI Deep-link (VD: tenses, ielts_speaking)"
+                    placeholder={
+                      vi
+                        ? "Topic key AI Deep-link (VD: tenses, ielts_speaking)"
+                        : "AI Deep-link topic key (e.g., tenses, ielts_speaking)"
+                    }
                     value={newMat.topicKey}
                     onChange={(e) => setNewMat({ ...newMat, topicKey: e.target.value })}
                   />
                   <input
                     className="fec-input"
-                    placeholder="Trình độ (VD: Trung cấp)"
+                    placeholder={vi ? "Trình độ (VD: Trung cấp)" : "Level (e.g., Intermediate)"}
                     value={newMat.level}
                     onChange={(e) => setNewMat({ ...newMat, level: e.target.value })}
                   />
@@ -1318,12 +1462,12 @@ export default function AdminConsole() {
               <table className="fec-table">
                 <thead>
                   <tr>
-                    <th>Tài liệu</th>
-                    <th>Ban</th>
-                    <th>Danh mục</th>
+                    <th>{vi ? "Tài liệu" : "Material"}</th>
+                    <th>{vi ? "Ban" : "Department"}</th>
+                    <th>{vi ? "Danh mục" : "Category"}</th>
                     <th>AI Topic Key</th>
-                    <th>Lượt tải</th>
-                    <th>Thao tác</th>
+                    <th>{vi ? "Lượt tải" : "Downloads"}</th>
+                    <th>{vi ? "Thao tác" : "Actions"}</th>
                   </tr>
                 </thead>
                 <tbody>
@@ -1346,10 +1490,10 @@ export default function AdminConsole() {
                           className="fec-btn-secondary"
                           style={{ padding: "0.4rem 0.65rem", color: "#b91c1c", borderColor: "#fecaca" }}
                           onClick={() => handleDeleteMaterial(m.id, m.title)}
-                          title="Xóa tài liệu"
+                          title={vi ? "Xóa tài liệu" : "Delete material"}
                         >
                           <Trash2 size={14} />
-                          <span>Xóa</span>
+                          <span>{vi ? "Xóa" : "Delete"}</span>
                         </button>
                       </td>
                     </tr>

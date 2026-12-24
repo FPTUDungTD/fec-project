@@ -72,9 +72,9 @@ export default function Material() {
   const departments = [
     { key: "ALL", label: vi ? "Tất cả các ban" : "All departments" },
     { key: "ACADEMIC", label: vi ? "Ban Chuyên môn" : "Academic" },
-    { key: "EXTERNAL", label: vi ? "Ban Đối nội" : "Internal Relations" },
+    { key: "INTERNAL RELATIONS", label: vi ? "Ban Đối nội" : "Internal Relations" },
     { key: "CONTENT", label: vi ? "Ban Nội dung" : "Content" },
-    { key: "MEDIA", label: vi ? "Ban Truyền thông" : "Media" },
+    { key: "COMUNICATION", label: vi ? "Ban Truyền thông" : "COMUNICATION" },
   ];
 
   const categories = [

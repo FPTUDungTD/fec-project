@@ -118,11 +118,11 @@ export const en = {
         ],
       },
       {
-        id: "external",
+        id: "internal-relations",
         name: "Internal Relations Department",
         tagline: "Global Bridge & Partnership Development",
         image: "/Ban_doi_noi.jpg",
-        icon: "external",
+        icon: "internal-relations",
         desc: "The diplomatic voice of FEC expanding partnerships with global organizations, guest speakers, and corporate sponsors. Guiding and connecting with international exchange delegations visiting FPTU.",
         highlights: [
           "Inviting and coordinating with distinguished guest speakers",
@@ -144,11 +144,11 @@ export const en = {
         ],
       },
       {
-        id: "media",
+        id: "communications",
         name: "Communications & Media Department",
         tagline: "The Visual Identity & Brand Storytellers",
         image: "/Ban_Truyen_Thong.jpg",
-        icon: "media",
+        icon: "communications",
         desc: "Telling the vibrant stories of FEC through creative lenses. Crafting brand identity graphic designs, professional event photography, viral recap videos, and digital marketing across Facebook, TikTok, and Instagram.",
         highlights: [
           "Graphic design & visual brand identity creation",

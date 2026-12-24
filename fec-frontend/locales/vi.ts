@@ -106,7 +106,7 @@ export const vi = {
     departments: [
       {
         id: "academic",
-        name: "Ban Chuyên Môn (Academic)",
+        name: "Ban Chuyên Môn",
         tagline: "Linh hồn học thuật & Tri thức FEC",
         image: "/Ban_chuyen_mon.jpg",
         icon: "academic",
@@ -118,11 +118,11 @@ export const vi = {
         ],
       },
       {
-        id: "external",
-        name: "Ban Đối Nội (Internal Relations)",
+        id: "internal-relations",
+        name: "Ban Đối Nội",
         tagline: "Cầu nối lan tỏa & Kết nối đối tác quốc tế",
         image: "/Ban_doi_noi.jpg",
-        icon: "external",
+        icon: "internal-relations",
         desc: "Đại diện tiếng nói của FEC trong việc mở rộng mạng lưới quan hệ với các doanh nghiệp, tổ chức giáo dục, nhà tài trợ và diễn giả khách mời. Phối hợp với phòng Hợp tác Quốc tế FPTU đón tiếp và giao lưu với các đoàn sinh viên quốc tế.",
         highlights: [
           "Mời & làm việc cùng các diễn giả chuyên gia uy tín",
@@ -132,7 +132,7 @@ export const vi = {
       },
       {
         id: "content",
-        name: "Ban Nội Dung (Content & Planning)",
+        name: "Ban Nội Dung",
         tagline: "Bộ óc sáng tạo & Kiến tạo trải nghiệm",
         image: "/Ban_noi_dung.jpg",
         icon: "content",
@@ -144,11 +144,11 @@ export const vi = {
         ],
       },
       {
-        id: "media",
-        name: "Ban Truyền Thông (Communications & Media)",
+        id: "communications",
+        name: "Ban Truyền Thông",
         tagline: "Gương mặt thương hiệu & Nghệ thuật thị giác",
         image: "/Ban_Truyen_Thong.jpg",
-        icon: "media",
+        icon: "communications",
         desc: "Bộ phận kể câu chuyện FEC qua lăng kính sáng tạo. Phụ trách thiết kế bộ nhận diện ấn phẩm truyền thông, chụp ảnh, quay dựng video highlight sự kiện và quản lý chiến dịch lan tỏa hình ảnh CLB trên Fanpage, TikTok và Instagram.",
         highlights: [
           "Thiết kế ấn phẩm đồ họa & bộ nhận diện thương hiệu",

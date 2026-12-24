@@ -79,6 +79,14 @@ interface CertificateItem {
   verifyUrl: string;
 }
 
+interface ProfileFormState {
+  fullName: string;
+  username: string;
+  studentId: string;
+  phone: string;
+  department: string;
+}
+
 export default function DashboardView() {
   const { user, isLoading, updateUser } = useAuth();
   const { locale } = useLanguage();
@@ -89,17 +97,21 @@ export default function DashboardView() {
   const [tickets, setTickets] = useState<TicketItem[]>([]);
   const [certs, setCerts] = useState<CertificateItem[]>([]);
   const [activeTicket, setActiveTicket] = useState<TicketItem | null>(null);
-  const [qrUrl, setQrUrl] = useState("");
+  const [qrState, setQrState] = useState<{ ticketCode: string; url: string } | null>(null);
+  const qrUrl =
+    activeTicket && qrState?.ticketCode === activeTicket.ticketCode ? qrState.url : "";
 
   // Profile & Avatar state
   const [editingProfile, setEditingProfile] = useState(false);
-  const [profileForm, setProfileForm] = useState({
-    fullName: "",
-    username: "",
-    studentId: "",
-    phone: "",
-    department: "",
-  });
+  const [profileDraft, setProfileDraft] = useState<ProfileFormState | null>(null);
+  const profileForm: ProfileFormState = profileDraft ?? {
+    fullName: user?.fullName || "",
+    username: user?.username || "",
+    studentId: user?.studentId || "",
+    phone: user?.phone || "",
+    department: user?.department || "",
+  };
+  const setProfileForm = setProfileDraft;
   const [savingProfile, setSavingProfile] = useState(false);
   const [uploadingAvatar, setUploadingAvatar] = useState(false);
   const [profileBanner, setProfileBanner] = useState<{ type: "success" | "error"; text: string } | null>(null);
@@ -114,17 +126,6 @@ export default function DashboardView() {
     }
   }, []);
 
-  useEffect(() => {
-    if (!user) return;
-    setProfileForm({
-      fullName: user.fullName || "",
-      username: user.username || "",
-      studentId: user.studentId || "",
-      phone: user.phone || "",
-      department: user.department || "",
-    });
-  }, [user]);
-
   const handleSaveProfile = async (e: React.FormEvent) => {
     e.preventDefault();
     setProfileBanner(null);
@@ -135,6 +136,7 @@ export default function DashboardView() {
         body: JSON.stringify(profileForm),
       });
       updateUser(updated);
+      setProfileDraft(null);
       setProfileBanner({
         type: "success",
         text: vi ? "Đã cập nhật hồ sơ." : "Profile updated.",
@@ -239,13 +241,18 @@ export default function DashboardView() {
   }, [user]);
 
   useEffect(() => {
-    if (!activeTicket) {
-      setQrUrl("");
-      return;
-    }
+    if (!activeTicket) return;
+    let cancelled = false;
     QRCode.toDataURL(buildTicketQrUrl(activeTicket.ticketCode), { width: 220, margin: 2 })
-      .then(setQrUrl)
+      .then((url) => {
+        if (!cancelled) {
+          setQrState({ ticketCode: activeTicket.ticketCode, url });
+        }
+      })
       .catch(() => {});
+    return () => {
+      cancelled = true;
+    };
   }, [activeTicket]);
 
   if (isLoading) {
@@ -384,6 +391,7 @@ export default function DashboardView() {
               className={editingProfile ? "fec-btn-secondary" : "fec-btn-primary"}
               onClick={() => {
                 setProfileBanner(null);
+                setProfileDraft(null);
                 setEditingProfile((prev) => !prev);
               }}
             >
@@ -567,7 +575,10 @@ export default function DashboardView() {
                   <button
                     type="button"
                     className="fec-btn-secondary"
-                    onClick={() => setEditingProfile(false)}
+                    onClick={() => {
+                      setProfileDraft(null);
+                      setEditingProfile(false);
+                    }}
                   >
                     {vi ? "Hủy" : "Cancel"}
                   </button>

@@ -93,7 +93,7 @@ export default function QrScannerPanel({ onCheckinSuccess }: { onCheckinSuccess?
           message: res.message,
           attendeeName: res.ticket.attendeeName,
           eventTitle: res.ticket.eventTitle,
-          time: new Date().toLocaleTimeString("vi-VN"),
+          time: new Date().toLocaleTimeString(vi ? "vi-VN" : "en-US"),
         },
         ...prev,
       ]);
@@ -104,8 +104,8 @@ export default function QrScannerPanel({ onCheckinSuccess }: { onCheckinSuccess?
           id: Date.now(),
           code: trimmed,
           status: "ERROR",
-          message: err instanceof Error ? err.message : "Mã vé không hợp lệ.",
-          time: new Date().toLocaleTimeString("vi-VN"),
+          message: err instanceof Error ? err.message : vi ? "Mã vé không hợp lệ." : "Invalid ticket code.",
+          time: new Date().toLocaleTimeString(vi ? "vi-VN" : "en-US"),
         },
         ...prev,
       ]);
@@ -297,7 +297,7 @@ export default function QrScannerPanel({ onCheckinSuccess }: { onCheckinSuccess?
           code: "CAMERA",
           status: "ERROR",
           message: friendly,
-          time: new Date().toLocaleTimeString("vi-VN"),
+          time: new Date().toLocaleTimeString(vi ? "vi-VN" : "en-US"),
         },
         ...prev,
       ]);
@@ -525,7 +525,7 @@ export default function QrScannerPanel({ onCheckinSuccess }: { onCheckinSuccess?
                 <div style={{ fontSize: "0.84rem", marginTop: "0.2rem" }}>{log.message}</div>
                 {log.eventTitle && (
                   <div style={{ fontSize: "0.78rem", color: "#4b5563", marginTop: "0.15rem" }}>
-                    Sự kiện: {log.eventTitle}
+                    {vi ? "Sự kiện:" : "Event:"} {log.eventTitle}
                   </div>
                 )}
               </div>
