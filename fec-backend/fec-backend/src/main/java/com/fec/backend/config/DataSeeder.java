@@ -126,99 +126,67 @@ public class DataSeeder implements CommandLineRunner {
         }
         List<ClubActivity> defaults = List.of(
                 ClubActivity.builder()
-                        .slug("esc")
-                        .category("regular")
-                        .icon("esc")
-                        .title("Weekly English Speaking Club (ESC)")
-                        .tagline("Phá vỡ rào cản, tự tin phát biểu")
-                        .schedule("Thứ 4 & Thứ 7 hàng tuần (18:30 - 20:30)")
-                        .location("Beta Building / Outdoor Plaza - FPTU Hòa Lạc")
-                        .description("Không gian sinh hoạt thường niên dành cho mọi sinh viên FPTU muốn rèn luyện phản xạ giao tiếp tiếng Anh trong môi trường 100% English-only, thân thiện và không phán xét.")
+                        .slug("training-class")
+                        .category("academic")
+                        .icon("training")
+                        .title("Training Class")
+                        .tagline("Phát triển kỹ năng Tiếng Anh & phản xạ giao tiếp trong môi trường cởi mở")
+                        .schedule("Định kỳ theo lộ trình CLB")
+                        .location("FPT University")
+                        .description("Giúp các thành viên trong CLB có cơ hội phát triển kỹ năng về Tiếng Anh, tạo môi trường học tập thoải mái cởi mở để các thành viên tự tin giao tiếp bằng Tiếng Anh. Nâng cao phản xạ ngôn ngữ và khả năng sử dụng Tiếng Anh trong học tập cũng như đời sống hằng ngày. Đồng thời, tạo cơ hội kết nối, giao lưu giữa các thành viên.")
                         .highlights(String.join("\n",
-                                "Thảo luận theo chủ đề phong phú (Tech, Life, Trends, Career)",
-                                "Chia nhóm nhỏ tương tác cùng các Facilitator nhiệt huyết",
-                                "Mini game khuấy động không khí đầu giờ"))
+                                "Đối tượng tham gia: Toàn bộ các thành viên trong CLB",
+                                "Nâng cao trình độ Tiếng Anh, sự tự tin giao tiếp và hình thành thói quen sử dụng Tiếng Anh thường xuyên",
+                                "Cải thiện kỹ năng mềm như làm việc nhóm, thuyết trình và phản xạ ngôn ngữ"))
                         .displayOrder(1)
                         .active(true)
                         .build(),
                 ClubActivity.builder()
-                        .slug("workshop")
-                        .category("academic")
-                        .icon("workshop")
-                        .title("Academic Workshops & Masterclasses")
-                        .tagline("Học hỏi từ các mentor và diễn giả hàng đầu")
-                        .schedule("2 lần / tháng vào Chủ Nhật")
-                        .location("Hội trường Beta / Zoom Webinar")
-                        .description("Chuỗi hội thảo học thuật chuyên sâu với sự tham gia của các diễn giả khách mời, giảng viên và cựu thành viên đạt IELTS 8.0+ / TOEIC 950+.")
+                        .slug("tour-guide")
+                        .category("regular")
+                        .icon("tour")
+                        .title("Tour Guide")
+                        .tagline("Dẫn đoàn khách quốc tế & quảng bá hình ảnh FPT University")
+                        .schedule("Theo các đợt đoàn khách quốc tế đến tham quan trường")
+                        .location("FPT University Campus")
+                        .description("Tạo cơ hội để các thành viên CLB rèn luyện và nâng cao kỹ năng giao tiếp, thuyết trình bằng Tiếng Anh trong môi trường thực tế thông qua việc trực tiếp hướng dẫn và giới thiệu về trường học, môi trường học tập và đời sống sinh viên cho khách quốc tế; đồng thời hỗ trợ công tác đối ngoại và quảng bá hình ảnh của nhà trường.")
                         .highlights(String.join("\n",
-                                "Chiến thuật chinh phục IELTS Speaking & Writing",
-                                "Kỹ năng thuyết trình & Public Speaking chuyên nghiệp",
-                                "Cách viết CV & trả lời phỏng vấn tiếng Anh với nhà tuyển dụng"))
+                                "Đối tượng tham gia: Thành viên FPTU English Club tham gia dẫn đoàn; các đoàn khách nước ngoài đến tham quan trường",
+                                "Nâng cao năng lực sử dụng Tiếng Anh trong bối cảnh chuyên nghiệp, rèn luyện sự tự tin và tác phong quốc tế",
+                                "Góp phần xây dựng hình ảnh FPT University thân thiện, chuyên nghiệp và hội nhập"))
                         .displayOrder(2)
                         .active(true)
                         .build(),
                 ClubActivity.builder()
-                        .slug("debate")
-                        .category("academic")
-                        .icon("debate")
-                        .title("FEC Debate & Tư Duy Phản Biện")
-                        .tagline("Sắc bén luận điểm, làm chủ thuyết phục")
-                        .schedule("Thứ 6 cách tuần (19:00 - 21:00)")
-                        .location("Phòng Seminar - Thư viện FPTU")
-                        .description("Môi trường rèn luyện tranh biện theo luật quốc tế (AP/BP), giúp thành viên trau dồi tư duy phản biện, cấu trúc luận điểm logic và phong thái tranh biện tự tin.")
+                        .slug("share-to-be-shared")
+                        .category("social")
+                        .icon("community")
+                        .title("Share To Be Shared")
+                        .tagline("Lan tỏa tri thức Tiếng Anh và tinh thần sẻ chia đến cộng đồng")
+                        .schedule("Chương trình cộng đồng thường niên")
+                        .location("Cộng đồng địa phương & đơn vị phối hợp")
+                        .description("Tạo ra các hoạt động Tiếng Anh mang ý nghĩa cộng đồng, hướng đến việc lan tỏa tri thức và cơ hội học tập cho những đối tượng còn hạn chế điều kiện tiếp cận Tiếng Anh như dạy Tiếng Anh miễn phí, hỗ trợ học tập và giao lưu ngôn ngữ.")
                         .highlights(String.join("\n",
-                                "Mô phỏng tranh biện chuyên nghiệp theo format Nghị viện",
-                                "Phản xạ phản hồi luận điểm đối phương trong 1 phút",
-                                "Nhận feedback trực tiếp từ ban chuyên môn"))
+                                "Đối tượng tham gia: Thành viên FEC tổ chức triển khai và các nhóm trong cộng đồng có nhu cầu học Tiếng Anh",
+                                "Lan tỏa giá trị của Tiếng Anh, nâng cao nhận thức về giáo dục và tinh thần sẻ chia",
+                                "Rèn luyện kỹ năng Tiếng Anh, kỹ năng giảng dạy và phát triển tinh thần trách nhiệm xã hội"))
                         .displayOrder(3)
                         .active(true)
                         .build(),
                 ClubActivity.builder()
-                        .slug("bonding")
+                        .slug("team-building")
                         .category("social")
                         .icon("bonding")
-                        .title("English Board Games & Đêm Nhạc Acoustic")
-                        .tagline("Vui chơi, ca hát, kết nối bạn bè")
-                        .schedule("Cuối mỗi tháng")
-                        .location("FPTU Campfire / Không gian Cà phê Sinh viên")
-                        .description("Vừa chơi vừa học! Kết hợp giữa các bộ Board Game tiếng Anh kinh điển (Codenames, Taboo, Dixit, Werewolf) và đêm nhạc giao lưu acoustic ấm cúng.")
+                        .title("Team building")
+                        .tagline("Gắn kết thành viên, xây dựng tinh thần đồng đội & tái tạo năng lượng")
+                        .schedule("Hoạt động nội bộ định kỳ")
+                        .location("FPT University & địa điểm dã ngoại")
+                        .description("Tăng cường sự gắn kết giữa các thành viên trong CLB, xây dựng tinh thần đồng đội, tạo cơ hội giao lưu và thấu hiểu lẫn nhau thông qua các hoạt động tập thể, đồng thời giúp các thành viên giải tỏa căng thẳng và tái tạo năng lượng sau thời gian học tập.")
                         .highlights(String.join("\n",
-                                "Nâng cao vốn từ vựng tự nhiên qua các trò chơi giải trí",
-                                "Gắn kết thành viên và mở rộng vòng tròn quan hệ bạn bè",
-                                "Đêm nhạc tiếng Anh ngẫu hứng cùng guitar & cajon"))
+                                "Đối tượng tham gia: Toàn bộ thành viên trong CLB",
+                                "Củng cố tinh thần đoàn kết, nâng cao khả năng phối hợp và giao tiếp giữa các thành viên",
+                                "Xây dựng môi trường sinh hoạt năng động, tích cực và gắn bó lâu dài"))
                         .displayOrder(4)
-                        .active(true)
-                        .build(),
-                ClubActivity.builder()
-                        .slug("contest")
-                        .category("contest")
-                        .icon("contest")
-                        .title("Cuộc Thi Hùng Biện Tiếng Anh Thường Niên FEC")
-                        .tagline("Đấu trường học thuật lớn nhất tại FPTU")
-                        .schedule("Kỳ Fall hàng năm")
-                        .location("Hội trường lớn Gamma - FPTU Hòa Lạc")
-                        .description("Cuộc thi Hùng biện tiếng Anh quy mô toàn trường quy tụ hàng trăm thí sinh tài năng, giải thưởng hấp dẫn và cơ hội nhận học bổng từ các nhà tài trợ.")
-                        .highlights(String.join("\n",
-                                "Sân chơi học thuật lớn nhất trong năm của FEC",
-                                "Hội đồng ban giám khảo là giảng viên uy tín và chuyên gia",
-                                "Cơ hội tỏa sáng và nhận chứng chỉ thành tích xuất sắc"))
-                        .displayOrder(5)
-                        .active(true)
-                        .build(),
-                ClubActivity.builder()
-                        .slug("community")
-                        .category("social")
-                        .icon("community")
-                        .title("Campus English Tour & Giao Lưu Văn Hóa")
-                        .tagline("Chào đón bạn bè quốc tế đến với FPTU")
-                        .schedule("Theo đợt sinh viên quốc tế đến FPTU")
-                        .location("Campus FPTU Hòa Lạc")
-                        .description("Đồng hành cùng phòng Hợp tác Quốc tế đón tiếp và dẫn tour giới thiệu nét đẹp văn hóa Việt Nam, trường FPTU cho các đoàn sinh viên trao đổi từ khắp nơi trên thế giới.")
-                        .highlights(String.join("\n",
-                                "Giao lưu đa văn hóa với bạn bè quốc tế (Nhật Bản, Hàn Quốc, Pháp...)",
-                                "Rèn luyện kỹ năng hướng dẫn viên và giao tiếp thực chiến",
-                                "Mở rộng vốn sống và trải nghiệm toàn cầu"))
-                        .displayOrder(6)
                         .active(true)
                         .build()
         );

@@ -130,10 +130,10 @@ function buildAllowedRoutes(
     },
     {
       path: "/activity",
-      label: vi ? "Hoạt động CLB" : "Club Activities",
+      label: vi ? "Hoạt động tiêu biểu" : "Signature Activities",
       description: vi
-        ? "Lịch sinh hoạt ESC, Debate, Board Game và Speaking Zone"
-        : "Weekly ESC, Debate, Board Game & Speaking Zone schedules",
+        ? "Training Class, Tour Guide, Share To Be Shared và Team building của FEC"
+        : "Training Class, Tour Guide, Share To Be Shared & Team building",
     },
     {
       path: "/material",
@@ -167,8 +167,8 @@ function buildAllowedRoutes(
       path: "/about",
       label: vi ? "Về chúng tôi" : "About FEC",
       description: vi
-        ? "Câu chuyện FEC, giá trị cốt lõi và 4 ban chuyên trách"
-        : "FEC story, core values and 4 club departments",
+        ? "Hồ sơ giới thiệu FEC, sứ mệnh, 4 giá trị cốt lõi và cơ cấu 5 ban"
+        : "FEC club profile, mission, 4 core values and organizational structure",
     },
   ];
 
@@ -255,7 +255,8 @@ function buildSystemPrompt(
     "2. If the user asks an open-ended question (e.g., 'website có gì?', 'tôi nên bắt đầu từ đâu?'), set autoNavigate=false, targetPath=null, and include 2-4 helpful destinations in suggestions.",
     "3. If the user asks to apply/join club (/apply) while isClubMember=true, politely remind them they are already an official member and suggest /dashboard or /event instead (never output /apply).",
     "4. If the user asks for /admin while role is not ADMIN or ORGANIZER, politely explain it is restricted to club admins/organizers.",
-    "5. Always return valid JSON ONLY matching this exact schema:",
+    "5. Never show raw URL paths (such as /event, /material, /practice, /admin) inside the reply text — always refer to pages by their natural display label.",
+    "6. Always return valid JSON ONLY matching this exact schema:",
     '{"reply":"string","autoNavigate":boolean,"targetPath":"string or null","suggestions":[{"path":"string","label":"string","description":"string"}]}',
   ].join("\n");
 }
@@ -487,14 +488,15 @@ function buildLocalFallback(
   } else if (
     lower.includes("hoạt động") ||
     lower.includes("activity") ||
-    lower.includes("esc") ||
-    lower.includes("debate") ||
-    lower.includes("board game")
+    lower.includes("training") ||
+    lower.includes("tour guide") ||
+    lower.includes("share to be shared") ||
+    lower.includes("team building")
   ) {
     target = "/activity";
     reply = vi
-      ? "Đang chuyển đến trang Hoạt động CLB (ESC, Debate, Speaking Zone)."
-      : "Navigating to Club Activities.";
+      ? "Đang chuyển đến trang Hoạt động tiêu biểu (Training Class, Tour Guide, Share To Be Shared, Team building)."
+      : "Navigating to Signature Activities.";
   } else if (
     lower.includes("tài liệu") ||
     lower.includes("material") ||
@@ -542,12 +544,13 @@ function buildLocalFallback(
     lower.includes("về chúng tôi") ||
     lower.includes("giới thiệu") ||
     lower.includes("about") ||
-    lower.includes("4 ban") ||
-    lower.includes("ban chuyên")
+    lower.includes("cơ cấu") ||
+    lower.includes("ban chuyên") ||
+    lower.includes("ban chủ nhiệm")
   ) {
     target = "/about";
     reply = vi
-      ? "Đang mở trang Về FEC — câu chuyện câu lạc bộ và 4 ban chuyên trách."
+      ? "Đang mở trang Về chúng tôi — hồ sơ giới thiệu FEC, giá trị cốt lõi và cơ cấu tổ chức các ban."
       : "Opening the About FEC page.";
   } else if (
     lower.includes("tiến độ") ||

@@ -75,7 +75,12 @@ export default function Footer() {
             <span className="contact-icon">
               <Mail size={16} strokeWidth={2} />
             </span>
-            <span>englishclub.fu@gmail.com</span>
+            <a
+              href="mailto:englishclub.fu@gmail.com"
+              style={{ color: "inherit", textDecoration: "none" }}
+            >
+              englishclub.fu@gmail.com
+            </a>
           </p>
 
           <div className="Footer-social-list">
@@ -85,7 +90,7 @@ export default function Footer() {
               rel="noopener noreferrer"
               className="Footer-social-pill"
             >
-              Facebook
+              Fanpage
             </a>
             <a
               href="https://www.instagram.com/englishclub.fu/"
@@ -96,7 +101,7 @@ export default function Footer() {
               Instagram
             </a>
             <a
-              href="https://www.tiktok.com/@englishclub.fu?lang=vi-VN"
+              href="https://www.tiktok.com/@pota.daily"
               target="_blank"
               rel="noopener noreferrer"
               className="Footer-social-pill"

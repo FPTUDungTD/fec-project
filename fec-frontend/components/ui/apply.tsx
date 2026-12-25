@@ -325,9 +325,9 @@ export default function Apply() {
                     onChange={handleChange}
                   >
                     <option value="academic">{t.apply.deptOptions.academic}</option>
-                    <option value="event">{t.apply.deptOptions.event}</option>
-                    <option value="pr">{t.apply.deptOptions.pr}</option>
-                    <option value="hr">{t.apply.deptOptions.hr}</option>
+                    <option value="communications">{t.apply.deptOptions.communications}</option>
+                    <option value="content">{t.apply.deptOptions.content}</option>
+                    <option value="internal">{t.apply.deptOptions.internal}</option>
                   </select>
                 </div>
               </div>

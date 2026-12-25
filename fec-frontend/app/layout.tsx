@@ -16,7 +16,7 @@ const beVietnamPro = Be_Vietnam_Pro({
 export const metadata: Metadata = {
   title: "FEC - FPTU English Club",
   description:
-    "FPTU English Club - Be nice, Be kind, Be smart. Dynamic English community at FPT University.",
+    "FEC - FPTU English Club (Est. 2016) — Be Nice, Be Kind, Be Smart. Môi trường học thuật năng động cho sinh viên yêu thích Tiếng Anh tại Đại học FPT.",
 };
 
 export default function RootLayout({

@@ -1,8 +1,7 @@
 import Navbar from "@/components/ui/narbar";
 import Footer from "@/components/ui/footer";
 import Hero from "@/components/ui/hero";
-import Features from "@/components/feature/feature";
-import Highlights from "@/components/ui/highlight";
+import ClubProposal from "@/components/ui/ClubProposal";
 
 export default function Home() {
   return (
@@ -18,8 +17,7 @@ export default function Home() {
       <Navbar />
       <main style={{ flex: 1, width: "100%" }}>
         <Hero />
-        <Features />
-        <Highlights />
+        <ClubProposal />
       </main>
       <Footer />
     </div>
