@@ -28,13 +28,13 @@ export const vi = {
     about: "Về chúng tôi",
   },
   hero: {
-    badge: "EST. 2016 • HỒ SƠ GIỚI THIỆU CLB",
+    badge: "",
     titlePart1: "FEC —",
     titleHighlight: "FPTU English Club",
     titlePart2: "Be Nice, Be Kind, Be Smart.",
-    desc: "Thành lập từ năm 2016, FPTU English Club là môi trường năng động để sinh viên yêu thích Tiếng Anh học hỏi, trải nghiệm thực tế và phát triển bản thân — nổi bật bởi vẻ đẹp tri thức, ẩn sau sắc áo trắng dịu dàng và tinh thần nhiệt huyết, sẵn sàng bùng cháy bất cứ lúc nào.",
+    desc: "FPTU English Club là môi trường năng động để sinh viên yêu thích Tiếng Anh học hỏi, trải nghiệm thực tế và phát triển bản thân — nổi bật bởi vẻ đẹp tri thức, ẩn sau sắc áo trắng dịu dàng và tinh thần nhiệt huyết, sẵn sàng bùng cháy bất cứ lúc nào.",
     joinNow: "Ứng tuyển thành viên",
-    discoverMore: "Xem hồ sơ CLB",
+    discoverMore: "Tìm hiểu thêm",
     exploreActivities: "Hoạt động tiêu biểu",
   },
   clubProfile: {
@@ -188,7 +188,7 @@ export const vi = {
       ],
     },
     audience: {
-      num: "06",
+      num: "05",
       title: "CLB dành cho ai?",
       intro: "FPTU English Club phù hợp với:",
       items: [

@@ -4,14 +4,12 @@ import Link from "next/link";
 import SubNav from "./subnav";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
-import { ArrowRight, Compass, Sparkles } from "lucide-react";
+import { ArrowRight, Compass } from "lucide-react";
 import "./hero.css";
 
 export default function Hero() {
-  const { t, locale } = useLanguage();
+  const { t } = useLanguage();
   const { isClubMember, recruitment } = useAuth();
-  const vi = locale === "vi";
-  const profile = t.clubProfile;
 
   const primaryCta = !isClubMember && recruitment.recruitmentOpen
     ? {
@@ -33,27 +31,11 @@ export default function Hero() {
         label: t.hero.exploreActivities,
       };
 
-  const proposalAnchors = [
-    { href: "#proposal-intro", num: profile.intro.num, label: profile.intro.title },
-    { href: "#proposal-mission", num: profile.mission.num, label: vi ? "Sứ mệnh" : "Mission" },
-    { href: "#proposal-values", num: profile.values.num, label: vi ? "Giá trị cốt lõi" : "Core Values" },
-    { href: "#proposal-activities", num: profile.activities.num, label: profile.activities.title },
-    { href: "#proposal-org", num: profile.organization.num, label: profile.organization.title },
-    { href: "#proposal-contact", num: profile.contact.num, label: vi ? "Liên hệ" : "Contact" },
-  ];
-
   return (
     <section className="hero-section">
       <SubNav />
 
       <div className="hero-content">
-        {t.hero.badge && (
-          <div className="hero-badge hero-enter hero-enter--1">
-            <Sparkles size={14} strokeWidth={2.3} />
-            <span>{t.hero.badge}</span>
-          </div>
-        )}
-
         <h1 className="hero-title hero-enter hero-enter--1">
           {t.hero.titlePart1}{" "}
           <span className="hero-highlight">{t.hero.titleHighlight}</span>
@@ -73,18 +55,6 @@ export default function Hero() {
             <span>{secondaryCta.label}</span>
           </Link>
         </div>
-
-        <nav
-          className="hero-proposal-nav hero-enter hero-enter--4"
-          aria-label={vi ? "Mục lục hồ sơ CLB" : "Club profile sections"}
-        >
-          {proposalAnchors.map((item) => (
-            <a key={item.href} href={item.href} className="hero-proposal-pill">
-              <span className="hero-proposal-pill-num">{item.num}</span>
-              <span>{item.label}</span>
-            </a>
-          ))}
-        </nav>
       </div>
     </section>
   );

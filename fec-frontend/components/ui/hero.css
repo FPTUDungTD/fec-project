@@ -143,45 +143,6 @@
   flex-wrap: wrap;
 }
 
-.hero-proposal-nav {
-  margin-top: clamp(1.5rem, 3vh, 2.25rem);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: 0.5rem;
-}
-
-.hero-proposal-pill {
-  display: inline-flex;
-  align-items: center;
-  gap: 0.4rem;
-  padding: 0.4rem 0.85rem;
-  border-radius: 9999px;
-  background: rgba(255, 255, 255, 0.88);
-  border: 1px solid #e5e7eb;
-  color: #374151;
-  font-size: 0.8rem;
-  font-weight: 600;
-  text-decoration: none;
-  backdrop-filter: blur(6px);
-  transition: all 0.2s ease;
-}
-
-.hero-proposal-pill:hover {
-  border-color: rgba(221, 43, 43, 0.45);
-  color: rgb(221, 43, 43);
-  background: #fff5f5;
-  transform: translateY(-1px);
-}
-
-.hero-proposal-pill-num {
-  font-size: 0.7rem;
-  font-weight: 900;
-  color: rgb(221, 43, 43);
-  font-variant-numeric: tabular-nums;
-}
-
 /* CTA chính nổi bật rõ ràng */
 .btn-primary {
   background: linear-gradient(135deg, rgb(221, 43, 43) 0%, rgb(185, 28, 28) 100%);

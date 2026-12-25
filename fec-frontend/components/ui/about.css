@@ -395,6 +395,18 @@
   flex-direction: column;
 }
 
+.about-audience-card--wide {
+  display: grid;
+  grid-template-columns: 1.05fr 1fr;
+  gap: 2.25rem;
+  align-items: center;
+}
+
+.about-audience-wide-left {
+  display: flex;
+  flex-direction: column;
+}
+
 .about-audience-list {
   list-style: none;
   padding: 0;
@@ -402,6 +414,17 @@
   display: flex;
   flex-direction: column;
   gap: 0.85rem;
+}
+
+.about-audience-list--cards {
+  margin: 0;
+}
+
+.about-audience-list--cards li {
+  padding: 0.95rem 1.15rem;
+  border-radius: 0.9rem;
+  background: #fafafa;
+  border: 1px solid #e5e7eb;
 }
 
 .about-audience-list li {
@@ -867,7 +890,8 @@
   .about-mission-card,
   .about-exec-card,
   .about-culture-banner,
-  .about-closing-grid {
+  .about-closing-grid,
+  .about-audience-card--wide {
     grid-template-columns: 1fr;
     padding: 2rem 1.5rem;
   }

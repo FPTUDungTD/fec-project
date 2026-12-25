@@ -22,8 +22,6 @@ import {
   CheckCircle2,
   ArrowRight,
   Sparkles,
-  Mail,
-  ExternalLink,
 } from "lucide-react";
 import "./about.css";
 
@@ -244,76 +242,23 @@ export default function About() {
           </div>
         </div>
 
-        {/* 05. CLB dành cho ai? & Thông tin liên hệ */}
-        <div className="about-closing-grid">
-          <div className="about-audience-card">
+        {/* 05. CLB dành cho ai? */}
+        <div className="about-audience-card about-audience-card--wide">
+          <div className="about-audience-wide-left">
             <span className="block-badge">05 • FPTU ENGLISH CLUB</span>
             <h2 className="section-title">{profile.audience.title}</h2>
             <p className="story-paragraph">{profile.audience.intro}</p>
-            <ul className="about-audience-list">
-              {profile.audience.items.map((item, idx) => (
-                <li key={idx}>
-                  <CheckCircle2 size={20} strokeWidth={2.2} className="about-check-icon" />
-                  <span>{item}</span>
-                </li>
-              ))}
-            </ul>
             <div className="about-audience-note">{profile.audience.note}</div>
           </div>
 
-          <div className="about-contact-card">
-            <span className="about-contact-badge">06 • CONNECT WITH FEC</span>
-            <h2 className="about-contact-title">{profile.contact.title}</h2>
-            <p className="about-contact-sub">{profile.contact.subtitle}</p>
-            <div className="about-contact-list">
-              <a
-                href={profile.contact.fanpageUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="about-contact-item"
-              >
-                <div>
-                  <span className="about-contact-label">{profile.contact.fanpageLabel}</span>
-                  <span className="about-contact-value">{profile.contact.fanpageDisplay}</span>
-                </div>
-                <ExternalLink size={16} strokeWidth={2.1} />
-              </a>
-              <a
-                href={`mailto:${profile.contact.emailDisplay}`}
-                className="about-contact-item"
-              >
-                <div>
-                  <span className="about-contact-label">{profile.contact.emailLabel}</span>
-                  <span className="about-contact-value">{profile.contact.emailDisplay}</span>
-                </div>
-                <Mail size={16} strokeWidth={2.1} />
-              </a>
-              <a
-                href={profile.contact.tiktokUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="about-contact-item"
-              >
-                <div>
-                  <span className="about-contact-label">{profile.contact.tiktokLabel}</span>
-                  <span className="about-contact-value">{profile.contact.tiktokDisplay}</span>
-                </div>
-                <ExternalLink size={16} strokeWidth={2.1} />
-              </a>
-              <a
-                href={profile.contact.instagramUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-                className="about-contact-item"
-              >
-                <div>
-                  <span className="about-contact-label">{profile.contact.instagramLabel}</span>
-                  <span className="about-contact-value">{profile.contact.instagramDisplay}</span>
-                </div>
-                <ExternalLink size={16} strokeWidth={2.1} />
-              </a>
-            </div>
-          </div>
+          <ul className="about-audience-list about-audience-list--cards">
+            {profile.audience.items.map((item, idx) => (
+              <li key={idx}>
+                <CheckCircle2 size={20} strokeWidth={2.2} className="about-check-icon" />
+                <span>{item}</span>
+              </li>
+            ))}
+          </ul>
         </div>
 
         {/* CTA Kêu gọi gia nhập */}

@@ -1,6 +1,5 @@
 "use client";
 
-import Image from "next/image";
 import Link from "next/link";
 import { useLanguage } from "@/context/LanguageContext";
 import { useAuth } from "@/context/AuthContext";
@@ -17,14 +16,7 @@ import {
   MapPin,
   HandHeart,
   Flame,
-  Crown,
-  BookOpen,
-  Megaphone,
-  Lightbulb,
-  Heart,
   CheckCircle2,
-  Mail,
-  ExternalLink,
   ArrowRight,
   Calendar,
   FolderOpen,
@@ -64,20 +56,6 @@ export default function ClubProposal() {
       case "bonding":
       default:
         return <Flame size={22} strokeWidth={2.1} />;
-    }
-  };
-
-  const getDeptIcon = (id: string) => {
-    switch (id) {
-      case "academic":
-        return <BookOpen size={16} strokeWidth={2.2} />;
-      case "communications":
-        return <Megaphone size={16} strokeWidth={2.2} />;
-      case "content":
-        return <Lightbulb size={16} strokeWidth={2.2} />;
-      case "internal-relations":
-      default:
-        return <Heart size={16} strokeWidth={2.2} />;
     }
   };
 
@@ -272,75 +250,11 @@ export default function ClubProposal() {
         </div>
       </section>
 
-      {/* ================= 05: ORGANIZATIONAL STRUCTURE ================= */}
-      <section id="proposal-org" className="proposal-section proposal-section--tinted">
+      {/* ================= 05: WHO IS FEC FOR ================= */}
+      <section id="proposal-audience" className="proposal-section proposal-section--tinted">
         <div className="proposal-container">
-          <RevealOnScroll direction="up" className="proposal-header-center">
-            <div className="proposal-section-eyebrow proposal-section-eyebrow--center">
-              <span className="proposal-num">{profile.organization.num}</span>
-              <span className="proposal-eyebrow-sep" />
-              <span className="proposal-eyebrow-text">{profile.proposalTag}</span>
-            </div>
-            <h2 className="proposal-heading-lg">{profile.organization.title}</h2>
-            <p className="proposal-subtitle">{profile.organization.intro}</p>
-          </RevealOnScroll>
-
-          {/* Ban Chủ Nhiệm */}
-          <RevealOnScroll direction="up" className="proposal-exec-card">
-            <div className="proposal-exec-badge-col">
-              <div className="proposal-exec-icon">
-                <Crown size={26} strokeWidth={2} />
-              </div>
-              <div>
-                <span className="proposal-exec-tag">{profile.organization.executive.roleTag}</span>
-                <h3 className="proposal-exec-title">{profile.organization.executive.name}</h3>
-              </div>
-            </div>
-            <p className="proposal-exec-desc">{profile.organization.executive.desc}</p>
-          </RevealOnScroll>
-
-          {/* 4 Ban Chuyên Trách */}
-          <div className="proposal-depts-grid">
-            {profile.organization.departments.map((dept, idx) => (
-              <RevealOnScroll key={dept.id} direction="up" delay={idx * 90}>
-                <article className="proposal-dept-card">
-                  <div className="proposal-dept-img-wrap">
-                    <Image
-                      src={dept.image}
-                      alt={dept.name}
-                      fill
-                      sizes="(max-width: 768px) 100vw, 50vw"
-                      className="proposal-dept-img"
-                    />
-                    <div className="proposal-dept-overlay" />
-                    <div className="proposal-dept-pill">
-                      <span className="proposal-dept-pill-icon">{getDeptIcon(dept.id)}</span>
-                      <span>{dept.name}</span>
-                    </div>
-                  </div>
-                  <div className="proposal-dept-body">
-                    <div className="proposal-dept-tagline">{dept.tagline}</div>
-                    <h3 className="proposal-dept-name">{dept.name}</h3>
-                    <p className="proposal-dept-desc">{dept.desc}</p>
-                  </div>
-                </article>
-              </RevealOnScroll>
-            ))}
-          </div>
-
-          <RevealOnScroll direction="up" delay={120} className="proposal-org-note">
-            <Sparkles size={18} strokeWidth={2.2} className="proposal-org-note-icon" />
-            <p>{profile.organization.note}</p>
-          </RevealOnScroll>
-        </div>
-      </section>
-
-      {/* ================= 06 & 07: WHO IS FEC FOR & CONTACT ================= */}
-      <section id="proposal-contact" className="proposal-section proposal-section--light">
-        <div className="proposal-container">
-          <div className="proposal-closing-grid">
-            {/* 06. CLB dành cho ai? */}
-            <RevealOnScroll direction="up" className="proposal-audience-card">
+          <RevealOnScroll direction="up" className="proposal-audience-card proposal-audience-card--wide">
+            <div className="proposal-audience-wide-left">
               <div className="proposal-section-eyebrow">
                 <span className="proposal-num">{profile.audience.num}</span>
                 <span className="proposal-eyebrow-sep" />
@@ -348,15 +262,6 @@ export default function ClubProposal() {
               </div>
               <h2 className="proposal-heading">{profile.audience.title}</h2>
               <p className="proposal-paragraph">{profile.audience.intro}</p>
-
-              <ul className="proposal-audience-list">
-                {profile.audience.items.map((item, idx) => (
-                  <li key={idx}>
-                    <CheckCircle2 size={20} strokeWidth={2.2} className="proposal-check-icon" />
-                    <span>{item}</span>
-                  </li>
-                ))}
-              </ul>
 
               <div className="proposal-audience-note">{profile.audience.note}</div>
 
@@ -384,80 +289,23 @@ export default function ClubProposal() {
                   </Link>
                 ) : null}
                 <Link href="/about" className="proposal-btn-ghost">
-                  <span>{vi ? "Xem chi tiết Về chúng tôi" : "More About FEC"}</span>
+                  <span>{vi ? "Xem cơ cấu tổ chức & Về chúng tôi" : "Organization & About Us"}</span>
+                  <ArrowRight size={15} strokeWidth={2.1} />
                 </Link>
               </div>
-            </RevealOnScroll>
+            </div>
 
-            {/* 07. Thông tin liên hệ */}
-            <RevealOnScroll direction="up" delay={120} className="proposal-contact-card">
-              <div className="proposal-section-eyebrow proposal-section-eyebrow--dark">
-                <span className="proposal-num proposal-num--dark">{profile.contact.num}</span>
-                <span className="proposal-eyebrow-sep proposal-eyebrow-sep--dark" />
-                <span className="proposal-eyebrow-text proposal-eyebrow-text--dark">
-                  CONNECT WITH FEC
-                </span>
-              </div>
-              <h2 className="proposal-heading proposal-heading--light">
-                {profile.contact.title}
-              </h2>
-              <p className="proposal-contact-sub">{profile.contact.subtitle}</p>
-
-              <div className="proposal-contact-links">
-                <a
-                  href={profile.contact.fanpageUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="proposal-contact-item"
-                >
-                  <div className="proposal-contact-meta">
-                    <span className="proposal-contact-label">{profile.contact.fanpageLabel}</span>
-                    <span className="proposal-contact-value">{profile.contact.fanpageDisplay}</span>
-                  </div>
-                  <ExternalLink size={16} strokeWidth={2.1} className="proposal-contact-arrow" />
-                </a>
-
-                <a
-                  href={`mailto:${profile.contact.emailDisplay}`}
-                  className="proposal-contact-item"
-                >
-                  <div className="proposal-contact-meta">
-                    <span className="proposal-contact-label">{profile.contact.emailLabel}</span>
-                    <span className="proposal-contact-value">{profile.contact.emailDisplay}</span>
-                  </div>
-                  <Mail size={16} strokeWidth={2.1} className="proposal-contact-arrow" />
-                </a>
-
-                <a
-                  href={profile.contact.tiktokUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="proposal-contact-item"
-                >
-                  <div className="proposal-contact-meta">
-                    <span className="proposal-contact-label">{profile.contact.tiktokLabel}</span>
-                    <span className="proposal-contact-value">{profile.contact.tiktokDisplay}</span>
-                  </div>
-                  <ExternalLink size={16} strokeWidth={2.1} className="proposal-contact-arrow" />
-                </a>
-
-                <a
-                  href={profile.contact.instagramUrl}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="proposal-contact-item"
-                >
-                  <div className="proposal-contact-meta">
-                    <span className="proposal-contact-label">{profile.contact.instagramLabel}</span>
-                    <span className="proposal-contact-value">
-                      {profile.contact.instagramDisplay}
-                    </span>
-                  </div>
-                  <ExternalLink size={16} strokeWidth={2.1} className="proposal-contact-arrow" />
-                </a>
-              </div>
-            </RevealOnScroll>
-          </div>
+            <div className="proposal-audience-wide-right">
+              <ul className="proposal-audience-list proposal-audience-list--cards">
+                {profile.audience.items.map((item, idx) => (
+                  <li key={idx}>
+                    <CheckCircle2 size={20} strokeWidth={2.2} className="proposal-check-icon" />
+                    <span>{item}</span>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          </RevealOnScroll>
 
           {/* Compact Platform Strip */}
           <div className="proposal-portal-strip">

@@ -28,13 +28,13 @@ export const en = {
     about: "About",
   },
   hero: {
-    badge: "EST. 2016 • OFFICIAL CLUB PROFILE",
+    badge: "",
     titlePart1: "FEC —",
     titleHighlight: "FPTU English Club",
     titlePart2: "Be Nice, Be Kind, Be Smart.",
-    desc: "Founded in 2016, FPTU English Club is a dynamic community for students passionate about English to learn, gain hands-on experience, and grow — standing out with intellectual grace behind our signature white shirt and an energetic spirit ready to shine at any moment.",
+    desc: "FPTU English Club is a dynamic community for students passionate about English to learn, gain hands-on experience, and grow — standing out with intellectual grace behind our signature white shirt and an energetic spirit ready to shine at any moment.",
     joinNow: "Apply to Join",
-    discoverMore: "View Club Profile",
+    discoverMore: "Learn More",
     exploreActivities: "Signature Activities",
   },
   clubProfile: {
@@ -188,7 +188,7 @@ export const en = {
       ],
     },
     audience: {
-      num: "06",
+      num: "05",
       title: "Who Is FEC For?",
       intro: "FPTU English Club is a great fit for:",
       items: [
